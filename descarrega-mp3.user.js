@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.1.0
+// @version      1.2.0
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -285,71 +285,59 @@ setInterval(() => {
   if (S.bucle && fi > S.inici && video.currentTime >= fi) video.currentTime = S.inici;
 }, 50);
 
-// ===================== interfície (estil Jazz Dojo) =====================
+// ===================== interfície: barra a dalt, estil Jazz Dojo (mode clar) =====================
 GM_addStyle(`
 @import url('https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;700&display=swap');
-#dmp3-boto, #dmp3-panell {
-  --bg:#17140F; --surface:#201C16; --surface-2:#2A251E; --line:#3A3329; --ink:#F1ECE1; --muted:#A69C8B;
-  --accent:#D9553E; --accent-ink:#FFF8F2; --accent-soft:#3B211A;
-  --f:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-family:var(--f); color:var(--ink); box-sizing:border-box;
+#dmp3-pastilla, #dmp3-barra {
+  --bg:#EFEAE0; --surface:#FAF7F1; --surface-2:#E4DED2; --line:#D3CBBC; --ink:#17140F; --muted:#665E50;
+  --accent:#C23F2B; --accent-ink:#FFFFFF; --accent-soft:#F4DCD3; --ok:#2E7D4F; --warn:#9A6100;
+  font-family:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink);
+  font-size:13px; line-height:1; box-sizing:border-box;
 }
-#dmp3-panell *, #dmp3-panell *::before, #dmp3-panell *::after { box-sizing:border-box; font-family:inherit; }
-#dmp3-boto { position:fixed; left:18px; bottom:18px; z-index:2147483000; height:44px; padding:0 18px 0 14px; border-radius:999px;
-  border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:16px; font-weight:700; letter-spacing:.02em;
-  display:flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 6px 24px rgba(0,0,0,.4); }
-#dmp3-boto .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink);
-  display:grid; place-items:center; font-size:14px; }
-#dmp3-boto.actiu { background:var(--accent-soft); border-color:var(--accent); }
-#dmp3-panell { position:fixed; left:18px; bottom:72px; z-index:2147483000; width:392px; max-height:calc(100vh - 100px); overflow:auto;
-  background:var(--bg); border:1px solid var(--line); border-radius:20px; padding:14px; font-size:14px;
-  box-shadow:0 14px 48px rgba(0,0,0,.55); display:none; }
-#dmp3-panell.obert { display:block; }
-#dmp3-panell .cap { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-#dmp3-panell .titol { border-left:4px solid var(--accent); padding-left:10px; line-height:1.1; }
-#dmp3-panell .titol b { display:block; font-size:20px; font-weight:700; }
-#dmp3-panell .titol span { font-size:12px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; }
-#dmp3-panell .targeta { background:var(--surface); border-radius:16px; padding:10px 12px; margin-bottom:8px; }
-#dmp3-panell .seccio { font-size:11px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; margin:0 0 4px; }
-#dmp3-panell .fila { display:flex; align-items:center; gap:8px; min-height:32px; }
-#dmp3-panell .fila + .fila { margin-top:4px; }
-#dmp3-panell .etiqueta { width:78px; flex:none; color:var(--muted); font-weight:600; }
-#dmp3-panell .espai { flex:1; }
-#dmp3-panell button { font:inherit; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:999px;
-  height:30px; min-width:30px; padding:0 12px; cursor:pointer; display:inline-grid; place-items:center; font-weight:600; }
-#dmp3-panell button:hover { border-color:var(--muted); }
-#dmp3-panell button.icona { padding:0; width:30px; color:var(--muted); background:transparent; }
-#dmp3-panell button.icona:hover { color:var(--ink); }
-#dmp3-panell button.icona.canviat { color:var(--accent); border-color:var(--accent); }
-#dmp3-panell button.icona svg { width:16px; height:16px; }
-#dmp3-panell input[type=text] { font:inherit; font-weight:600; width:92px; height:30px; padding:0 12px; color:var(--ink);
-  background:var(--surface-2); border:1px solid var(--line); border-radius:999px; outline:none; font-variant-numeric:tabular-nums; }
-#dmp3-panell input[type=text]:focus { border-color:var(--accent); }
-#dmp3-panell input[type=text]::placeholder { color:var(--muted); }
-#dmp3-panell .pas { display:flex; align-items:center; height:30px; border:1px solid var(--line); border-radius:999px; background:var(--surface-2); }
-#dmp3-panell .pas button { border:0; background:transparent; height:28px; min-width:30px; padding:0; color:var(--muted); font-size:18px; }
-#dmp3-panell .pas button:hover { color:var(--ink); }
-#dmp3-panell .pas .valor { min-width:70px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
-#dmp3-panell input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:2px; background:var(--line); outline:none; margin:6px 0 2px; display:block; }
-#dmp3-panell input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--ink); border:3px solid var(--accent); cursor:pointer; }
-#dmp3-panell .control + .control { margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
-#dmp3-panell .interruptor { display:flex; align-items:center; gap:10px; cursor:pointer; color:var(--ink); user-select:none; }
-#dmp3-panell .interruptor input { display:none; }
-#dmp3-panell .interruptor i { width:38px; height:22px; border-radius:999px; background:var(--line); position:relative; flex:none; transition:background .15s; }
-#dmp3-panell .interruptor i::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--ink); transition:left .15s; }
-#dmp3-panell .interruptor input:checked + i { background:var(--accent); }
-#dmp3-panell .interruptor input:checked + i::after { left:19px; }
-#dmp3-panell .segment { display:flex; background:var(--surface-2); border:1px solid var(--line); border-radius:999px; padding:2px; }
-#dmp3-panell .segment button { border:0; height:28px; background:transparent; color:var(--muted); }
-#dmp3-panell .segment button.on { background:var(--ink); color:var(--bg); }
-#dmp3-panell .gran { position:relative; overflow:hidden; width:100%; height:44px; margin-top:2px; border:0; background:var(--accent); color:var(--accent-ink);
-  font-size:17px; font-weight:700; letter-spacing:.02em; }
-#dmp3-panell .gran:hover { filter:brightness(1.08); }
-#dmp3-panell .gran .omple { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.18); }
-#dmp3-panell .gran span { position:relative; }
-#dmp3-panell .estat { margin-top:8px; font-size:13px; color:var(--muted); min-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
-#dmp3-panell .avis { margin-top:4px; font-size:13px; color:#7FB77E; text-align:center; }
-#dmp3-panell .avis.error { color:#E3A33B; }
+#dmp3-barra *, #dmp3-barra *::before, #dmp3-barra *::after { box-sizing:border-box; font-family:inherit; }
+#dmp3-pastilla { position:fixed; top:60px; left:50%; transform:translateX(-50%); z-index:2147483000; height:30px; padding:0 12px 0 4px;
+  display:flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line); background:var(--surface);
+  font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 2px 10px rgba(23,20,15,.15); }
+#dmp3-pastilla .nota { width:22px; height:22px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:12px; }
+#dmp3-barra .marca .nota { width:22px; height:22px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:12px; }
+#dmp3-pastilla.actiu { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+#dmp3-barra { position:fixed; top:60px; left:50%; transform:translateX(-50%); z-index:2147483000; width:max-content; max-width:calc(100vw - 24px);
+  display:none; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 6px; padding:5px 6px; border-radius:14px;
+  background:var(--surface); border:1px solid var(--line); box-shadow:0 6px 24px rgba(23,20,15,.18); }
+#dmp3-barra.obert { display:flex; }
+#dmp3-barra .grup { display:flex; align-items:center; gap:4px; padding:2px 6px 2px 4px; border-radius:10px; background:var(--bg); }
+#dmp3-barra .marca { display:flex; align-items:center; padding:0 2px; }
+#dmp3-barra .et { color:var(--muted); font-weight:600; padding:0 2px 0 4px; white-space:nowrap; }
+#dmp3-barra button { font:inherit; font-weight:600; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:999px;
+  height:26px; min-width:26px; padding:0 9px; cursor:pointer; display:inline-grid; place-items:center; white-space:nowrap; }
+#dmp3-barra button:hover { border-color:var(--muted); }
+#dmp3-barra button.ic { padding:0; width:26px; border-color:transparent; background:transparent; color:var(--muted); }
+#dmp3-barra button.ic:hover { color:var(--ink); background:var(--surface-2); }
+#dmp3-barra button.ic.canviat { color:var(--accent); }
+#dmp3-barra button.ic.on { color:var(--accent-ink); background:var(--accent); }
+#dmp3-barra button svg { width:15px; height:15px; }
+#dmp3-barra input[type=text] { font:inherit; font-weight:600; width:62px; height:26px; padding:0 8px; color:var(--ink); background:var(--surface);
+  border:1px solid var(--line); border-radius:999px; outline:none; font-variant-numeric:tabular-nums; }
+#dmp3-barra input[type=text]:focus { border-color:var(--accent); }
+#dmp3-barra input[type=text]::placeholder { color:var(--muted); }
+#dmp3-barra .pas { display:flex; align-items:center; height:26px; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
+#dmp3-barra .pas button { border:0; background:transparent; height:24px; min-width:22px; padding:0; color:var(--muted); font-size:15px; }
+#dmp3-barra .pas button:hover { color:var(--ink); }
+#dmp3-barra .pas .valor { min-width:42px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; }
+#dmp3-barra .pas.canviat { border-color:var(--accent); }
+#dmp3-barra .pas.canviat .valor { color:var(--accent); }
+#dmp3-barra .segment { display:flex; border:1px solid var(--line); border-radius:999px; padding:1px; background:var(--surface); }
+#dmp3-barra .segment button { border:0; height:22px; padding:0 8px; background:transparent; color:var(--muted); }
+#dmp3-barra .segment button.on { background:var(--ink); color:var(--surface); }
+#dmp3-barra .grava { position:relative; overflow:hidden; border:0; background:var(--accent); color:var(--accent-ink); padding:0 12px; font-weight:700; }
+#dmp3-barra .grava:hover { filter:brightness(1.08); }
+#dmp3-barra .grava .omple { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.28); }
+#dmp3-barra .grava span { position:relative; }
+#dmp3-barra .missatge { position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%); white-space:nowrap; font-size:12px; font-weight:600;
+  padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--line); color:var(--muted); box-shadow:0 2px 8px rgba(23,20,15,.12); }
+#dmp3-barra .missatge:empty { display:none; }
+#dmp3-barra .missatge.ok { color:var(--ok); }
+#dmp3-barra .missatge.error { color:var(--warn); }
 `);
 
 function h(tag, props = {}, ...fills) {
@@ -363,128 +351,157 @@ function h(tag, props = {}, ...fills) {
   for (const f of fills) if (f != null) el.append(f);
   return el;
 }
-function iconaTorna() {   // cercle amb fletxa
+function svg(paths, extra = {}) {
   const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2.2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
-  for (const d of ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); svg.append(p); }
-  return svg;
+  const s = document.createElementNS(ns, 'svg');
+  const at = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra };
+  for (const [k, v] of Object.entries(at)) s.setAttribute(k, v);
+  for (const d of paths) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); }
+  return s;
 }
+const ICONA = {
+  torna: () => svg(['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']),
+  bucle: () => svg(['M17 2l4 4-4 4', 'M3 11v-1a4 4 0 0 1 4-4h14', 'M7 22l-4-4 4-4', 'M21 13v1a4 4 0 0 1-4 4H3']),
+  so: () => svg(['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M19 5a10 10 0 0 1 0 14']),
+  sense: () => svg(['M11 5 6 9H2v6h4l5 4V5z', 'M22 9l-6 6', 'M16 9l6 6']),
+  tanca: () => svg(['M18 6 6 18', 'M6 6l12 12']),
+};
+
 const ui = { pintors: [] };
-function botoTorna(claus) {
-  const b = h('button', { class: 'icona', title: 'Torna com estava', onclick: () => { for (const k of claus) S[k] = DEFECTE[k]; aplicaEfectes(); } }, iconaTorna());
-  ui.pintors.push(() => b.classList.toggle('canviat', claus.some(k => S[k] !== DEFECTE[k])));
+function botoTorna(claus, titol = 'Torna com estava') {
+  const b = h('button', { class: 'ic', title: titol, onclick: () => { for (const k of claus) S[k] = DEFECTE[k]; aplicaEfectes(); } }, ICONA.torna());
+  // només surt quan hi ha alguna cosa canviada, per estalviar espai
+  ui.pintors.push(() => { const c = claus.some(k => S[k] !== DEFECTE[k]); b.classList.toggle('canviat', c); b.style.display = c ? '' : 'none'; });
+  return b;
+}
+// botó que es repeteix si el mantens premut
+function botoRepeteix(text, titol, accio) {
+  let t1, t2;
+  const atura = () => { clearTimeout(t1); clearInterval(t2); };
+  return h('button', { title: titol,
+    onpointerdown: e => { e.preventDefault(); accio(); t1 = setTimeout(() => { t2 = setInterval(accio, 70); }, 380); },
+    onpointerup: atura, onpointerleave: atura, onpointercancel: atura }, text);
+}
+function pas(etiqueta, clau, min, max, pasV, format, titol) {
+  const valor = h('span', { class: 'valor', title: titol + ' · arrossega amunt o avall, o fes servir la rodeta' });
+  const posa = v => { const n = +(Math.round(Math.max(min, Math.min(max, v)) / pasV) * pasV).toFixed(2); if (n !== S[clau]) { S[clau] = n; aplicaEfectes(); } };
+  // arrossegar el valor amunt/avall
+  valor.addEventListener('pointerdown', e => {
+    e.preventDefault(); valor.setPointerCapture(e.pointerId);
+    const y0 = e.clientY, v0 = S[clau];
+    const mou = ev => posa(v0 + Math.round((y0 - ev.clientY) / 6) * pasV);
+    const deixa = () => { valor.removeEventListener('pointermove', mou); valor.removeEventListener('pointerup', deixa); };
+    valor.addEventListener('pointermove', mou); valor.addEventListener('pointerup', deixa);
+  });
+  valor.addEventListener('wheel', e => { e.preventDefault(); posa(S[clau] + (e.deltaY < 0 ? pasV : -pasV)); }, { passive: false });
+  valor.addEventListener('dblclick', () => posa(DEFECTE[clau]));
+  const caixa = h('div', { class: 'pas' },
+    botoRepeteix('−', 'Menys', () => posa(S[clau] - pasV)), valor, botoRepeteix('+', 'Més', () => posa(S[clau] + pasV)));
+  ui.pintors.push(() => { valor.textContent = format(S[clau]); caixa.classList.toggle('canviat', S[clau] !== DEFECTE[clau]); });
+  return [h('span', { class: 'et' }, etiqueta), caixa, botoTorna([clau])];
+}
+function campTemps(etiqueta, clau) {
+  const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'final' : '0:00.0', title: 'Escriu el temps (p. ex. 1:23.5)' });
+  inp.addEventListener('change', () => { S[clau] = deText(inp.value); if (clau === 'inici' && S.inici == null) S.inici = 0; pinta(); });
+  inp.addEventListener('keydown', e => e.stopPropagation());   // que YouTube no agafi les tecles mentre escrius
+  ui.pintors.push(() => { if (document.activeElement !== inp) inp.value = S[clau] == null ? '' : aText(S[clau]); });
+  return [h('span', { class: 'et' }, etiqueta), inp,
+    h('button', { title: 'Posa el moment actual del vídeo', onclick: () => { const v = videoActual(); if (v) { S[clau] = Math.round(v.currentTime * 10) / 10; pinta(); } } }, 'Ara'),
+    botoTorna([clau])];
+}
+function botoInterruptor(icona, iconaOff, clau, titol) {
+  const b = h('button', { class: 'ic', title: titol, onclick: () => { S[clau] = !S[clau]; pinta(); } });
+  ui.pintors.push(() => { b.classList.toggle('on', !!S[clau]); b.replaceChildren((S[clau] || !iconaOff ? icona : iconaOff)()); });
   return b;
 }
 
-function control(nom, clau, min, max, pas, format) {
-  const valor = h('span', { class: 'valor' });
-  const r = h('input', { type: 'range', min, max, step: pas });
-  const posa = v => { S[clau] = Math.round(Math.max(min, Math.min(max, v)) / pas) * pas; S[clau] = +S[clau].toFixed(2); aplicaEfectes(); };
-  r.addEventListener('input', () => posa(Number(r.value)));
-  ui.pintors.push(() => { if (document.activeElement !== r) r.value = S[clau]; valor.textContent = format(S[clau]); });
-  return h('div', { class: 'control' },
-    h('div', { class: 'fila' },
-      h('span', { class: 'etiqueta' }, nom), h('span', { class: 'espai' }),
-      h('div', { class: 'pas' },
-        h('button', { title: 'Menys', onclick: () => posa(S[clau] - pas) }, '−'), valor,
-        h('button', { title: 'Més', onclick: () => posa(S[clau] + pas) }, '+')),
-      botoTorna([clau])),
-    r);
-}
-function campTemps(nom, clau) {
-  const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'al final' : '0:00.0' });
-  inp.addEventListener('change', () => { S[clau] = deText(inp.value); if (clau === 'inici' && S.inici == null) S.inici = 0; pinta(); });
-  ui.pintors.push(() => { if (document.activeElement !== inp) inp.value = S[clau] == null ? '' : aText(S[clau]); });
-  return h('div', { class: 'fila' },
-    h('span', { class: 'etiqueta' }, nom), inp,
-    h('button', { title: 'Posa el moment actual del vídeo', onclick: () => { const v = videoActual(); if (v) { S[clau] = Math.round(v.currentTime * 10) / 10; pinta(); } } }, 'Ara'),
-    h('button', { class: 'icona', title: 'Ves-hi', onclick: () => { const v = videoActual(); if (v) v.currentTime = clau === 'inici' ? (S.inici || 0) : Math.max(0, finalReal() - 3); } }, '▶'),
-    h('span', { class: 'espai' }),
-    botoTorna([clau]));
-}
-function interruptor(text, clau) {
-  const c = h('input', { type: 'checkbox', onchange: e => { S[clau] = e.target.checked; pinta(); } });
-  ui.pintors.push(() => { c.checked = !!S[clau]; });
-  return h('label', { class: 'interruptor' }, c, h('i'), text);
+let obert = false;
+try { obert = localStorage.getItem('dmp3-obert') === '1'; } catch (_) {}
+function obre(si) {
+  obert = si;
+  try { localStorage.setItem('dmp3-obert', si ? '1' : '0'); } catch (_) {}
+  pinta();
 }
 
 function construeix() {
-  if ($('#dmp3-boto')) return;
-  const boto = h('button', { id: 'dmp3-boto', title: 'Descarrega MP3', onclick: () => { ui.panell.classList.toggle('obert'); pinta(); } },
+  if ($('#dmp3-pastilla')) return;
+  const pastilla = h('button', { id: 'dmp3-pastilla', title: 'Obre Descarrega MP3', onclick: () => obre(true) },
     h('span', { class: 'nota' }, '♪'), h('span', { class: 'text' }, 'MP3'));
-  const segment = h('div', { class: 'segment' });
+
+  const segment = h('div', { class: 'segment', title: 'Format del fitxer' });
   for (const [v, t] of [['mp3', 'MP3'], ['wav', 'WAV']]) {
     const b = h('button', { onclick: () => { S.format = v; pinta(); } }, t);
     ui.pintors.push(() => b.classList.toggle('on', S.format === v));
     segment.append(b);
   }
   const omple = h('div', { class: 'omple' });
-  const textGran = h('span', {}, 'Grava i descarrega');
-  const gran = h('button', { class: 'gran', onclick: grava }, omple, textGran);
-  const estat = h('div', { class: 'estat' }), avisEl = h('div', { class: 'avis' });
+  const textGrava = h('span', {}, '● Grava');
+  const gravaB = h('button', { class: 'grava', title: 'Grava el fragment amb els canvis i desa\'l a Baixades', onclick: grava }, omple, textGrava);
+  const missatge = h('div', { class: 'missatge' });
 
-  const panell = h('div', { id: 'dmp3-panell' },
-    h('div', { class: 'cap' },
-      h('div', { class: 'titol' }, h('b', {}, 'Descarrega MP3'), h('span', {}, 'fragment · to · velocitat')),
-      h('div', {}, botoTorna(Object.keys(DEFECTE)),
-        h('button', { class: 'icona', title: 'Tanca', onclick: () => panell.classList.remove('obert') }, '✕'))),
-    h('div', { class: 'targeta' }, h('div', { class: 'seccio' }, 'Fragment'),
-      campTemps('Inici', 'inici'), campTemps('Final', 'final'),
-      h('div', { class: 'fila' }, h('span', { class: 'etiqueta' }), interruptor('Repeteix el fragment', 'bucle'))),
-    h('div', { class: 'targeta' }, h('div', { class: 'seccio' }, 'So'),
-      control('Velocitat', 'velocitat', 50, 150, 1, v => v + ' %'),
-      control('Tonalitat', 'semitons', -12, 12, 1, v => (v > 0 ? '+' : '') + v + ' st'),
-      control('Afinació', 'cents', -100, 100, 1, v => (v > 0 ? '+' : '') + v + ' c')),
-    h('div', { class: 'targeta' }, h('div', { class: 'seccio' }, 'Fades'),
-      control('Fade in', 'fadeIn', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no'),
-      control('Fade out', 'fadeOut', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no')),
-    h('div', { class: 'targeta' },
-      h('div', { class: 'fila' }, h('span', { class: 'etiqueta' }, 'Format'), segment),
-      h('div', { class: 'fila' }, interruptor('No ho facis sonar mentre grava', 'silenciaGravant'))),
-    gran, estat, avisEl);
+  const barra = h('div', { id: 'dmp3-barra' },
+    h('div', { class: 'marca', title: 'Descarrega MP3' }, h('span', { class: 'nota' }, '♪')),
+    h('div', { class: 'grup' }, ...campTemps('Inici', 'inici'), ...campTemps('Final', 'final'),
+      botoInterruptor(ICONA.bucle, null, 'bucle', 'Repeteix el fragment')),
+    h('div', { class: 'grup' },
+      ...pas('Vel.', 'velocitat', 50, 150, 1, v => v + '%', 'Velocitat'),
+      ...pas('To', 'semitons', -12, 12, 1, v => (v > 0 ? '+' : '') + v + ' st', 'Tonalitat en semitons'),
+      ...pas('Cents', 'cents', -100, 100, 1, v => (v > 0 ? '+' : '') + v, 'Afinació en cents')),
+    h('div', { class: 'grup' }, h('span', { class: 'et', style: 'color:var(--ink)' }, 'Fade'),
+      ...pas('in', 'fadeIn', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no', 'Fade in en segons'),
+      ...pas('out', 'fadeOut', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no', 'Fade out en segons')),
+    h('div', { class: 'grup' }, segment,
+      botoInterruptor(ICONA.sense, ICONA.so, 'silenciaGravant', 'No ho facis sonar mentre grava'),
+      gravaB),
+    botoTorna(Object.keys(DEFECTE), 'Torna-ho tot com estava'),
+    h('button', { class: 'ic', title: 'Amaga la barra', onclick: () => obre(false) }, ICONA.tanca()),
+    missatge);
 
-  Object.assign(ui, { boto, panell, gran, omple, textGran, estat, avisEl });
-  document.body.append(boto, panell);
+  Object.assign(ui, { pastilla, barra, omple, textGrava, missatge });
+  document.body.append(pastilla, barra);
   pinta();
 }
 
 function pinta() {
-  if (!ui.panell) return;
+  if (!ui.barra) return;
   for (const f of ui.pintors) f();
-  ui.textGran.textContent = S.gravant ? 'Atura la gravació' : 'Grava i descarrega';
-  if (!S.gravant && !ui.ocupat) {
+  ui.barra.classList.toggle('obert', obert);
+  ui.pastilla.style.display = obert || location.pathname !== '/watch' ? 'none' : '';
+  ui.textGrava.textContent = S.gravant ? '■ Atura' : '● Grava';
+  if (!S.gravant && !ui.ocupat && !ui.avisActiu) {
     const fi = finalReal(), dur = Math.max(0, fi - (S.inici || 0)) / (S.velocitat / 100);
-    ui.estat.textContent = fi ? 'Fragment ' + aText(S.inici) + ' – ' + aText(fi) + '  ·  durarà ' + aText(dur) : '';
+    ui.missatge.className = 'missatge';
+    ui.missatge.textContent = fi && (S.inici || S.final != null) ? aText(S.inici) + ' – ' + aText(fi) + ' · durarà ' + aText(dur) : '';
   }
   const parts = [];
-  if (S.semitons) parts.push((S.semitons > 0 ? '+' : '') + S.semitons);
+  if (S.semitons) parts.push((S.semitons > 0 ? '+' : '') + S.semitons + ' st');
   if (S.cents) parts.push((S.cents > 0 ? '+' : '') + S.cents + 'c');
   if (S.velocitat !== 100) parts.push(S.velocitat + '%');
-  ui.boto.querySelector('.text').textContent = parts.length ? parts.join('  ') : 'MP3';
-  ui.boto.classList.toggle('actiu', efectesActius() || S.gravant);
+  ui.pastilla.querySelector('.text').textContent = parts.length ? parts.join(' · ') : 'MP3';
+  ui.pastilla.classList.toggle('actiu', efectesActius() || S.gravant);
 }
 function progres(f, text) {
-  if (!ui.panell) return;
+  if (!ui.barra) return;
   ui.omple.style.width = Math.max(0, Math.min(1, f || 0)) * 100 + '%';
   ui.ocupat = !!f;
-  if (text != null) ui.estat.textContent = text; else pinta();
+  if (text != null) { ui.missatge.className = 'missatge'; ui.missatge.textContent = text; } else pinta();
 }
 function avis(text, error) {
-  if (!ui.panell) return;
-  ui.avisEl.textContent = text; ui.avisEl.classList.toggle('error', !!error);
-  clearTimeout(ui.avisEl._t); ui.avisEl._t = setTimeout(() => { ui.avisEl.textContent = ''; }, 9000);
+  if (!ui.barra) return;
+  if (!obert) obre(true);
+  ui.avisActiu = true;
+  ui.missatge.className = 'missatge ' + (error ? 'error' : 'ok');
+  ui.missatge.textContent = text;
+  clearTimeout(ui._tAvis); ui._tAvis = setTimeout(() => { ui.avisActiu = false; pinta(); }, 8000);
 }
 
-// botó només a les pàgines de vídeo; l'estat es refresca sol
+// només a les pàgines de vídeo; l'estat es refresca sol
 setInterval(() => {
   const esVideo = location.pathname === '/watch';
   if (esVideo) construeix();
-  if (!ui.boto) return;
-  ui.boto.style.display = esVideo ? '' : 'none';
-  if (!esVideo) ui.panell.classList.remove('obert');
-  if (ui.panell.classList.contains('obert') && !S.gravant && !ui.ocupat) pinta();
+  if (!ui.barra) return;
+  ui.barra.style.visibility = esVideo ? '' : 'hidden';
+  if (!S.gravant && !ui.ocupat) pinta();
 }, 600);
 
 })();
