@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.2.0
+// @version      1.3.0
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -285,59 +285,78 @@ setInterval(() => {
   if (S.bucle && fi > S.inici && video.currentTime >= fi) video.currentTime = S.inici;
 }, 50);
 
-// ===================== interfície: barra a dalt, estil Jazz Dojo (mode clar) =====================
+// ===================== interfície: botó a la capçalera + panell desplegable (estil Jazz Dojo clar) =====================
 GM_addStyle(`
 @import url('https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;700&display=swap');
-#dmp3-pastilla, #dmp3-barra {
+#dmp3-boto, #dmp3-panell {
   --bg:#EFEAE0; --surface:#FAF7F1; --surface-2:#E4DED2; --line:#D3CBBC; --ink:#17140F; --muted:#665E50;
   --accent:#C23F2B; --accent-ink:#FFFFFF; --accent-soft:#F4DCD3; --ok:#2E7D4F; --warn:#9A6100;
-  font-family:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink);
-  font-size:13px; line-height:1; box-sizing:border-box;
+  font-family:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); line-height:1.15; box-sizing:border-box;
 }
-#dmp3-barra *, #dmp3-barra *::before, #dmp3-barra *::after { box-sizing:border-box; font-family:inherit; }
-#dmp3-pastilla { position:fixed; top:60px; left:50%; transform:translateX(-50%); z-index:2147483000; height:30px; padding:0 12px 0 4px;
-  display:flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line); background:var(--surface);
-  font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 2px 10px rgba(23,20,15,.15); }
-#dmp3-pastilla .nota { width:22px; height:22px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:12px; }
-#dmp3-barra .marca .nota { width:22px; height:22px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:12px; }
-#dmp3-pastilla.actiu { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
-#dmp3-barra { position:fixed; top:60px; left:50%; transform:translateX(-50%); z-index:2147483000; width:max-content; max-width:calc(100vw - 24px);
-  display:none; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 6px; padding:5px 6px; border-radius:14px;
-  background:var(--surface); border:1px solid var(--line); box-shadow:0 6px 24px rgba(23,20,15,.18); }
-#dmp3-barra.obert { display:flex; }
-#dmp3-barra .grup { display:flex; align-items:center; gap:4px; padding:2px 6px 2px 4px; border-radius:10px; background:var(--bg); }
-#dmp3-barra .marca { display:flex; align-items:center; padding:0 2px; }
-#dmp3-barra .et { color:var(--muted); font-weight:600; padding:0 2px 0 4px; white-space:nowrap; }
-#dmp3-barra button { font:inherit; font-weight:600; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:999px;
-  height:26px; min-width:26px; padding:0 9px; cursor:pointer; display:inline-grid; place-items:center; white-space:nowrap; }
-#dmp3-barra button:hover { border-color:var(--muted); }
-#dmp3-barra button.ic { padding:0; width:26px; border-color:transparent; background:transparent; color:var(--muted); }
-#dmp3-barra button.ic:hover { color:var(--ink); background:var(--surface-2); }
-#dmp3-barra button.ic.canviat { color:var(--accent); }
-#dmp3-barra button.ic.on { color:var(--accent-ink); background:var(--accent); }
-#dmp3-barra button svg { width:15px; height:15px; }
-#dmp3-barra input[type=text] { font:inherit; font-weight:600; width:62px; height:26px; padding:0 8px; color:var(--ink); background:var(--surface);
+#dmp3-panell *, #dmp3-panell *::before, #dmp3-panell *::after { box-sizing:border-box; font-family:inherit; }
+#dmp3-boto { height:36px; padding:0 14px 0 5px; margin:0 8px; display:inline-flex; align-items:center; gap:7px; flex:none; border-radius:999px;
+  border:1px solid var(--line); background:var(--surface); font-weight:700; font-size:15px; cursor:pointer; white-space:nowrap; }
+#dmp3-boto.flota { position:fixed; top:10px; right:260px; z-index:2147483000; }
+#dmp3-boto .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:14px; }
+#dmp3-boto.actiu { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+#dmp3-boto.obert { box-shadow:0 0 0 3px rgba(194,63,43,.35); }
+#dmp3-panell { position:fixed; z-index:2147483001; width:340px; max-height:calc(100vh - 80px); display:none; flex-direction:column;
+  background:var(--bg); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.35); overflow:hidden; font-size:14px; }
+#dmp3-panell.obert { display:flex; }
+#dmp3-panell .cos { overflow:auto; padding:0 10px 8px; display:flex; flex-direction:column; gap:8px; }
+#dmp3-panell .cap { display:flex; align-items:center; gap:8px; padding:12px 12px 10px; }
+#dmp3-panell .cap .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:14px; flex:none; }
+#dmp3-panell .cap b { font-size:19px; font-weight:700; flex:1; }
+#dmp3-panell .targeta { background:var(--surface); border-radius:14px; padding:10px 12px; }
+#dmp3-panell .capt { display:flex; align-items:center; gap:8px; min-height:26px; }
+#dmp3-panell .capt .nom { font-weight:700; font-size:16px; }
+#dmp3-panell .capt .gran { flex:1; text-align:center; font-weight:700; font-size:17px; font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; }
+#dmp3-panell .capt .gran.canviat { color:var(--accent); }
+#dmp3-panell .capt .gran small { font-size:12px; color:var(--muted); font-weight:600; margin-left:4px; }
+#dmp3-panell .lliscador { display:flex; align-items:center; gap:6px; margin-top:6px; }
+#dmp3-panell .fila { display:flex; align-items:center; gap:6px; min-height:30px; }
+#dmp3-panell .fila + .fila { margin-top:4px; }
+#dmp3-panell .et { color:var(--muted); font-weight:600; width:52px; flex:none; }
+#dmp3-panell .espai { flex:1; }
+#dmp3-panell button { font:inherit; font-weight:600; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:999px;
+  height:28px; min-width:28px; padding:0 10px; cursor:pointer; display:inline-grid; place-items:center; white-space:nowrap; }
+#dmp3-panell button:hover { border-color:var(--muted); }
+#dmp3-panell button.ic { padding:0; width:28px; border-color:transparent; background:transparent; color:var(--muted); }
+#dmp3-panell button.ic:hover { color:var(--ink); background:var(--surface-2); }
+#dmp3-panell button.ic.canviat { color:var(--accent); }
+#dmp3-panell button.ic.on { color:var(--accent-ink); background:var(--accent); }
+#dmp3-panell button.ic.mes { font-size:20px; font-weight:400; }
+#dmp3-panell button svg { width:16px; height:16px; }
+#dmp3-panell input[type=range] { -webkit-appearance:none; appearance:none; flex:1; height:4px; border-radius:2px; background:var(--line); outline:none; margin:0; }
+#dmp3-panell input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:3px solid var(--surface); box-shadow:0 0 0 1px var(--line); cursor:pointer; }
+#dmp3-panell input[type=text] { font:inherit; font-weight:700; width:84px; height:28px; padding:0 10px; color:var(--ink); background:var(--bg);
   border:1px solid var(--line); border-radius:999px; outline:none; font-variant-numeric:tabular-nums; }
-#dmp3-barra input[type=text]:focus { border-color:var(--accent); }
-#dmp3-barra input[type=text]::placeholder { color:var(--muted); }
-#dmp3-barra .pas { display:flex; align-items:center; height:26px; border:1px solid var(--line); border-radius:999px; background:var(--surface); }
-#dmp3-barra .pas button { border:0; background:transparent; height:24px; min-width:22px; padding:0; color:var(--muted); font-size:15px; }
-#dmp3-barra .pas button:hover { color:var(--ink); }
-#dmp3-barra .pas .valor { min-width:42px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; }
-#dmp3-barra .pas.canviat { border-color:var(--accent); }
-#dmp3-barra .pas.canviat .valor { color:var(--accent); }
-#dmp3-barra .segment { display:flex; border:1px solid var(--line); border-radius:999px; padding:1px; background:var(--surface); }
-#dmp3-barra .segment button { border:0; height:22px; padding:0 8px; background:transparent; color:var(--muted); }
-#dmp3-barra .segment button.on { background:var(--ink); color:var(--surface); }
-#dmp3-barra .grava { position:relative; overflow:hidden; border:0; background:var(--accent); color:var(--accent-ink); padding:0 12px; font-weight:700; }
-#dmp3-barra .grava:hover { filter:brightness(1.08); }
-#dmp3-barra .grava .omple { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.28); }
-#dmp3-barra .grava span { position:relative; }
-#dmp3-barra .missatge { position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%); white-space:nowrap; font-size:12px; font-weight:600;
-  padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--line); color:var(--muted); box-shadow:0 2px 8px rgba(23,20,15,.12); }
-#dmp3-barra .missatge:empty { display:none; }
-#dmp3-barra .missatge.ok { color:var(--ok); }
-#dmp3-barra .missatge.error { color:var(--warn); }
+#dmp3-panell input[type=text]:focus { border-color:var(--accent); }
+#dmp3-panell input[type=text]::placeholder { color:var(--muted); font-weight:600; }
+#dmp3-panell .pas { display:flex; align-items:center; height:28px; border:1px solid var(--line); border-radius:999px; background:var(--bg); }
+#dmp3-panell .pas button { border:0; background:transparent; height:26px; min-width:26px; padding:0; color:var(--muted); font-size:16px; }
+#dmp3-panell .pas button:hover { color:var(--ink); }
+#dmp3-panell .pas .valor { min-width:52px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; }
+#dmp3-panell .pas.canviat { border-color:var(--accent); } #dmp3-panell .pas.canviat .valor { color:var(--accent); }
+#dmp3-panell .peu { background:var(--surface); border-top:1px solid var(--line); padding:8px 12px 10px; }
+#dmp3-panell .transport { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+#dmp3-panell .transport .play { width:44px; height:44px; border-radius:50%; border:0; background:var(--accent); color:var(--accent-ink); }
+#dmp3-panell .transport .play svg { width:20px; height:20px; }
+#dmp3-panell .transport .ab { font-weight:700; padding:0 10px; }
+#dmp3-panell .transport .ab.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+#dmp3-panell .temps { text-align:right; font-weight:700; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted); margin-top:4px; }
+#dmp3-panell .pista { position:relative; height:6px; border-radius:3px; background:var(--surface-2); margin-top:6px; cursor:pointer; }
+#dmp3-panell .pista .frag { position:absolute; top:0; bottom:0; background:var(--accent-soft); border-radius:3px; }
+#dmp3-panell .pista .fet { position:absolute; left:0; top:0; bottom:0; background:var(--accent); border-radius:3px; opacity:.85; }
+#dmp3-panell .grava { position:relative; overflow:hidden; flex:1; height:34px; border:0; background:var(--ink); color:var(--surface); font-weight:700; font-size:15px; }
+#dmp3-panell .grava.gravant { background:var(--accent); color:var(--accent-ink); }
+#dmp3-panell .grava .omple { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.25); }
+#dmp3-panell .grava span { position:relative; }
+#dmp3-panell .segment { display:flex; border:1px solid var(--line); border-radius:999px; padding:1px; background:var(--bg); }
+#dmp3-panell .segment button { border:0; height:24px; padding:0 8px; background:transparent; color:var(--muted); }
+#dmp3-panell .segment button.on { background:var(--ink); color:var(--surface); }
+#dmp3-panell .missatge { font-size:12px; font-weight:600; color:var(--muted); text-align:center; margin-top:6px; min-height:14px; }
+#dmp3-panell .missatge.ok { color:var(--ok); } #dmp3-panell .missatge.error { color:var(--warn); }
 `);
 
 function h(tag, props = {}, ...fills) {
@@ -351,81 +370,117 @@ function h(tag, props = {}, ...fills) {
   for (const f of fills) if (f != null) el.append(f);
   return el;
 }
-function svg(paths, extra = {}) {
+function svg(paths, ple = false) {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
-  const at = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra };
+  const at = { viewBox: '0 0 24 24', fill: ple ? 'currentColor' : 'none', stroke: ple ? 'none' : 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
   for (const [k, v] of Object.entries(at)) s.setAttribute(k, v);
   for (const d of paths) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); }
   return s;
 }
 const ICONA = {
   torna: () => svg(['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']),
-  bucle: () => svg(['M17 2l4 4-4 4', 'M3 11v-1a4 4 0 0 1 4-4h14', 'M7 22l-4-4 4-4', 'M21 13v1a4 4 0 0 1-4 4H3']),
   so: () => svg(['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M19 5a10 10 0 0 1 0 14']),
   sense: () => svg(['M11 5 6 9H2v6h4l5 4V5z', 'M22 9l-6 6', 'M16 9l6 6']),
   tanca: () => svg(['M18 6 6 18', 'M6 6l12 12']),
+  inici: () => svg(['M5 5h2.6v14H5z', 'M19 5 9 12l10 7z'], true),
+  enrere: () => svg(['M11 6 3 12l8 6z', 'M21 6l-8 6 8 6z'], true),
+  endavant: () => svg(['M13 6l8 6-8 6z', 'M3 6l8 6-8 6z'], true),
+  play: () => svg(['M7 4l13 8-13 8z'], true),
+  pausa: () => svg(['M6 4h4v16H6z', 'M14 4h4v16h-4z'], true),
 };
 
 const ui = { pintors: [] };
 function botoTorna(claus, titol = 'Torna com estava') {
   const b = h('button', { class: 'ic', title: titol, onclick: () => { for (const k of claus) S[k] = DEFECTE[k]; aplicaEfectes(); } }, ICONA.torna());
-  // només surt quan hi ha alguna cosa canviada, per estalviar espai
-  ui.pintors.push(() => { const c = claus.some(k => S[k] !== DEFECTE[k]); b.classList.toggle('canviat', c); b.style.display = c ? '' : 'none'; });
+  ui.pintors.push(() => b.classList.toggle('canviat', claus.some(k => S[k] !== DEFECTE[k])));
   return b;
 }
-// botó que es repeteix si el mantens premut
-function botoRepeteix(text, titol, accio) {
+function botoRepeteix(contingut, titol, accio, classe = '') {
   let t1, t2;
   const atura = () => { clearTimeout(t1); clearInterval(t2); };
-  return h('button', { title: titol,
+  return h('button', { class: classe, title: titol,
     onpointerdown: e => { e.preventDefault(); accio(); t1 = setTimeout(() => { t2 = setInterval(accio, 70); }, 380); },
-    onpointerup: atura, onpointerleave: atura, onpointercancel: atura }, text);
+    onpointerup: atura, onpointerleave: atura, onpointercancel: atura }, contingut);
 }
-function pas(etiqueta, clau, min, max, pasV, format, titol) {
-  const valor = h('span', { class: 'valor', title: titol + ' · arrossega amunt o avall, o fes servir la rodeta' });
-  const posa = v => { const n = +(Math.round(Math.max(min, Math.min(max, v)) / pasV) * pasV).toFixed(2); if (n !== S[clau]) { S[clau] = n; aplicaEfectes(); } };
-  // arrossegar el valor amunt/avall
-  valor.addEventListener('pointerdown', e => {
-    e.preventDefault(); valor.setPointerCapture(e.pointerId);
+function arrossegable(el, clau, posa, pasV) {   // arrossega amunt/avall, rodeta, doble clic = per defecte
+  el.title = 'Arrossega amunt o avall, o fes servir la rodeta';
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
     const y0 = e.clientY, v0 = S[clau];
     const mou = ev => posa(v0 + Math.round((y0 - ev.clientY) / 6) * pasV);
-    const deixa = () => { valor.removeEventListener('pointermove', mou); valor.removeEventListener('pointerup', deixa); };
-    valor.addEventListener('pointermove', mou); valor.addEventListener('pointerup', deixa);
+    const deixa = () => { el.removeEventListener('pointermove', mou); el.removeEventListener('pointerup', deixa); };
+    el.addEventListener('pointermove', mou); el.addEventListener('pointerup', deixa);
   });
-  valor.addEventListener('wheel', e => { e.preventDefault(); posa(S[clau] + (e.deltaY < 0 ? pasV : -pasV)); }, { passive: false });
-  valor.addEventListener('dblclick', () => posa(DEFECTE[clau]));
+  el.addEventListener('wheel', e => { e.preventDefault(); posa(S[clau] + (e.deltaY < 0 ? pasV : -pasV)); }, { passive: false });
+  el.addEventListener('dblclick', () => posa(DEFECTE[clau]));
+}
+const posador = (clau, min, max, pasV) => v => {
+  const n = +(Math.round(Math.max(min, Math.min(max, v)) / pasV) * pasV).toFixed(2);
+  if (n !== S[clau]) { S[clau] = n; aplicaEfectes(); }
+};
+// targeta gran amb lliscador (com Transpose)
+function targetaLliscador(nom, clau, min, max, pasV, format) {
+  const posa = posador(clau, min, max, pasV);
+  const gran = h('span', { class: 'gran' });
+  arrossegable(gran, clau, posa, pasV);
+  const r = h('input', { type: 'range', min, max, step: pasV });
+  r.addEventListener('input', () => posa(Number(r.value)));
+  ui.pintors.push(() => {
+    if (document.activeElement !== r) r.value = S[clau];
+    const [a, b] = format(S[clau]);
+    gran.replaceChildren(a, b ? h('small', {}, b) : '');
+    gran.classList.toggle('canviat', S[clau] !== DEFECTE[clau]);
+  });
+  return h('div', { class: 'targeta' },
+    h('div', { class: 'capt' }, h('span', { class: 'nom' }, nom), gran, botoTorna([clau])),
+    h('div', { class: 'lliscador' },
+      botoRepeteix('−', 'Menys', () => posa(S[clau] - pasV), 'ic mes'), r, botoRepeteix('+', 'Més', () => posa(S[clau] + pasV), 'ic mes')));
+}
+// fila compacta amb − valor +
+function filaPas(nom, clau, min, max, pasV, format) {
+  const posa = posador(clau, min, max, pasV);
+  const valor = h('span', { class: 'valor' });
+  arrossegable(valor, clau, posa, pasV);
   const caixa = h('div', { class: 'pas' },
     botoRepeteix('−', 'Menys', () => posa(S[clau] - pasV)), valor, botoRepeteix('+', 'Més', () => posa(S[clau] + pasV)));
   ui.pintors.push(() => { valor.textContent = format(S[clau]); caixa.classList.toggle('canviat', S[clau] !== DEFECTE[clau]); });
-  return [h('span', { class: 'et' }, etiqueta), caixa, botoTorna([clau])];
+  return h('div', { class: 'fila' }, h('span', { class: 'et' }, nom), caixa, h('span', { class: 'espai' }), botoTorna([clau]));
 }
-function campTemps(etiqueta, clau) {
+function filaTemps(nom, clau) {
   const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'final' : '0:00.0', title: 'Escriu el temps (p. ex. 1:23.5)' });
   inp.addEventListener('change', () => { S[clau] = deText(inp.value); if (clau === 'inici' && S.inici == null) S.inici = 0; pinta(); });
-  inp.addEventListener('keydown', e => e.stopPropagation());   // que YouTube no agafi les tecles mentre escrius
+  inp.addEventListener('keydown', e => e.stopPropagation());
   ui.pintors.push(() => { if (document.activeElement !== inp) inp.value = S[clau] == null ? '' : aText(S[clau]); });
-  return [h('span', { class: 'et' }, etiqueta), inp,
+  return h('div', { class: 'fila' }, h('span', { class: 'et' }, nom), inp,
     h('button', { title: 'Posa el moment actual del vídeo', onclick: () => { const v = videoActual(); if (v) { S[clau] = Math.round(v.currentTime * 10) / 10; pinta(); } } }, 'Ara'),
-    botoTorna([clau])];
-}
-function botoInterruptor(icona, iconaOff, clau, titol) {
-  const b = h('button', { class: 'ic', title: titol, onclick: () => { S[clau] = !S[clau]; pinta(); } });
-  ui.pintors.push(() => { b.classList.toggle('on', !!S[clau]); b.replaceChildren((S[clau] || !iconaOff ? icona : iconaOff)()); });
-  return b;
+    h('span', { class: 'espai' }), botoTorna([clau]));
 }
 
 let obert = false;
-try { obert = localStorage.getItem('dmp3-obert') === '1'; } catch (_) {}
-function obre(si) {
-  obert = si;
-  try { localStorage.setItem('dmp3-obert', si ? '1' : '0'); } catch (_) {}
-  pinta();
+function obre(si) { obert = si; situa(); pinta(); }
+function situa() {
+  if (!ui.panell || !obert) return;
+  const r = ui.boto.getBoundingClientRect();
+  const w = 340, marge = 10;
+  let left = Math.min(window.innerWidth - w - marge, Math.max(marge, r.right - w));
+  ui.panell.style.left = left + 'px';
+  ui.panell.style.top = Math.max(marge, r.bottom + 8) + 'px';
+}
+window.addEventListener('resize', situa);
+
+// el botó va a la capçalera de YouTube, just abans de «Crea»; si no la troba, flota
+function posaBoto() {
+  if (!ui.boto) return;
+  const fi = $('ytd-masthead #end') || $('#masthead #end');
+  if (fi) {
+    if (ui.boto.parentElement !== fi) { ui.boto.classList.remove('flota'); fi.prepend(ui.boto); }
+  } else if (!ui.boto.isConnected) { ui.boto.classList.add('flota'); document.body.append(ui.boto); }
 }
 
 function construeix() {
-  if ($('#dmp3-pastilla')) return;
-  const pastilla = h('button', { id: 'dmp3-pastilla', title: 'Obre Descarrega MP3', onclick: () => obre(true) },
+  if (ui.boto) return;
+  const boto = h('button', { id: 'dmp3-boto', title: 'Descarrega MP3', onclick: e => { e.stopPropagation(); obre(!obert); } },
     h('span', { class: 'nota' }, '♪'), h('span', { class: 'text' }, 'MP3'));
 
   const segment = h('div', { class: 'segment', title: 'Format del fitxer' });
@@ -434,60 +489,100 @@ function construeix() {
     ui.pintors.push(() => b.classList.toggle('on', S.format === v));
     segment.append(b);
   }
+  const silencia = h('button', { class: 'ic', title: 'No ho facis sonar mentre grava', onclick: () => { S.silenciaGravant = !S.silenciaGravant; pinta(); } });
+  ui.pintors.push(() => { silencia.replaceChildren((S.silenciaGravant ? ICONA.sense : ICONA.so)()); silencia.classList.toggle('on', S.silenciaGravant); });
+
   const omple = h('div', { class: 'omple' });
-  const textGrava = h('span', {}, '● Grava');
+  const textGrava = h('span', {}, '● Grava i descarrega');
   const gravaB = h('button', { class: 'grava', title: 'Grava el fragment amb els canvis i desa\'l a Baixades', onclick: grava }, omple, textGrava);
+
+  // transport
+  const v = () => videoActual();
+  const playB = h('button', { class: 'play', title: 'Reprodueix / pausa', onclick: () => { const x = v(); if (!x) return; x.paused ? x.play() : x.pause(); } });
+  const abB = h('button', { class: 'ab', title: 'Repeteix el fragment (A–B)', onclick: () => { S.bucle = !S.bucle; pinta(); } }, 'A–B');
+  ui.pintors.push(() => abB.classList.toggle('on', S.bucle));
+  const temps = h('div', { class: 'temps' });
+  const frag = h('div', { class: 'frag' }), fet = h('div', { class: 'fet' });
+  const pista = h('div', { class: 'pista', title: 'Clica per anar-hi', onclick: e => {
+    const x = v(); if (!x || !isFinite(x.duration)) return;
+    const r = pista.getBoundingClientRect(); x.currentTime = (e.clientX - r.left) / r.width * x.duration; } }, frag, fet);
   const missatge = h('div', { class: 'missatge' });
 
-  const barra = h('div', { id: 'dmp3-barra' },
-    h('div', { class: 'marca', title: 'Descarrega MP3' }, h('span', { class: 'nota' }, '♪')),
-    h('div', { class: 'grup' }, ...campTemps('Inici', 'inici'), ...campTemps('Final', 'final'),
-      botoInterruptor(ICONA.bucle, null, 'bucle', 'Repeteix el fragment')),
-    h('div', { class: 'grup' },
-      ...pas('Vel.', 'velocitat', 50, 150, 1, v => v + '%', 'Velocitat'),
-      ...pas('To', 'semitons', -12, 12, 1, v => (v > 0 ? '+' : '') + v + ' st', 'Tonalitat en semitons'),
-      ...pas('Cents', 'cents', -100, 100, 1, v => (v > 0 ? '+' : '') + v, 'Afinació en cents')),
-    h('div', { class: 'grup' }, h('span', { class: 'et', style: 'color:var(--ink)' }, 'Fade'),
-      ...pas('in', 'fadeIn', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no', 'Fade in en segons'),
-      ...pas('out', 'fadeOut', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no', 'Fade out en segons')),
-    h('div', { class: 'grup' }, segment,
-      botoInterruptor(ICONA.sense, ICONA.so, 'silenciaGravant', 'No ho facis sonar mentre grava'),
-      gravaB),
-    botoTorna(Object.keys(DEFECTE), 'Torna-ho tot com estava'),
-    h('button', { class: 'ic', title: 'Amaga la barra', onclick: () => obre(false) }, ICONA.tanca()),
-    missatge);
+  const panell = h('div', { id: 'dmp3-panell', onclick: e => e.stopPropagation() },
+    h('div', { class: 'cap' }, h('span', { class: 'nota' }, '♪'), h('b', {}, 'Descarrega MP3'),
+      botoTorna(Object.keys(DEFECTE), 'Torna-ho tot com estava'),
+      h('button', { class: 'ic', title: 'Tanca', onclick: () => obre(false) }, ICONA.tanca())),
+    h('div', { class: 'cos' },
+      targetaLliscador('Tonalitat', 'semitons', -12, 12, 1, x => [(x > 0 ? '+' : '') + x, 'st']),
+      targetaLliscador('Afinació', 'cents', -100, 100, 1, x => [(440 * Math.pow(2, x / 1200)).toFixed(1).replace('.', ',') + ' Hz', (x > 0 ? '+' : '') + x + ' c']),
+      targetaLliscador('Velocitat', 'velocitat', 50, 150, 1, x => [x + '%', '']),
+      h('div', { class: 'targeta' },
+        h('div', { class: 'capt' }, h('span', { class: 'nom' }, 'Fragment')),
+        filaTemps('Inici', 'inici'), filaTemps('Final', 'final')),
+      h('div', { class: 'targeta' },
+        h('div', { class: 'capt' }, h('span', { class: 'nom' }, 'Fades')),
+        filaPas('In', 'fadeIn', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'),
+        filaPas('Out', 'fadeOut', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'))),
+    h('div', { class: 'peu' },
+      h('div', { class: 'transport' },
+        h('button', { class: 'ic', title: 'Ves a l\'inici del fragment', onclick: () => { const x = v(); if (x) x.currentTime = S.inici || 0; } }, ICONA.inici()),
+        h('button', { class: 'ic', title: 'Enrere 5 s', onclick: () => { const x = v(); if (x) x.currentTime = Math.max(0, x.currentTime - 5); } }, ICONA.enrere()),
+        playB,
+        h('button', { class: 'ic', title: 'Endavant 5 s', onclick: () => { const x = v(); if (x) x.currentTime += 5; } }, ICONA.endavant()),
+        abB),
+      pista, temps,
+      h('div', { class: 'fila', style: 'margin-top:8px' }, segment, silencia, gravaB),
+      missatge));
 
-  Object.assign(ui, { pastilla, barra, omple, textGrava, missatge });
-  document.body.append(pastilla, barra);
+  Object.assign(ui, { boto, panell, omple, textGrava, gravaB, missatge, playB, temps, frag, fet });
+  document.body.append(panell);
+  posaBoto();
+  // clicar fora no el tanca (com Transpose); Esc sí
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && obert) obre(false); });
   pinta();
 }
 
+function pintaTransport() {
+  const x = videoActual();
+  if (!ui.panell || !x) return;
+  ui.playB.replaceChildren((x.paused ? ICONA.play : ICONA.pausa)());
+  const d = isFinite(x.duration) ? x.duration : 0;
+  ui.temps.textContent = aText(x.currentTime).replace(/\.\d$/, '') + ' / ' + aText(d).replace(/\.\d$/, '');
+  if (d) {
+    const ini = (S.inici || 0) / d, fi = finalReal() / d;
+    ui.frag.style.left = ini * 100 + '%'; ui.frag.style.width = Math.max(0, fi - ini) * 100 + '%';
+    ui.fet.style.width = (x.currentTime / d) * 100 + '%';
+  }
+}
+
 function pinta() {
-  if (!ui.barra) return;
+  if (!ui.panell) return;
   for (const f of ui.pintors) f();
-  ui.barra.classList.toggle('obert', obert);
-  ui.pastilla.style.display = obert || location.pathname !== '/watch' ? 'none' : '';
-  ui.textGrava.textContent = S.gravant ? '■ Atura' : '● Grava';
+  ui.panell.classList.toggle('obert', obert);
+  ui.boto.classList.toggle('obert', obert);
+  ui.textGrava.textContent = S.gravant ? '■ Atura la gravació' : '● Grava i descarrega';
+  ui.gravaB.classList.toggle('gravant', S.gravant);
   if (!S.gravant && !ui.ocupat && !ui.avisActiu) {
     const fi = finalReal(), dur = Math.max(0, fi - (S.inici || 0)) / (S.velocitat / 100);
     ui.missatge.className = 'missatge';
-    ui.missatge.textContent = fi && (S.inici || S.final != null) ? aText(S.inici) + ' – ' + aText(fi) + ' · durarà ' + aText(dur) : '';
+    ui.missatge.textContent = fi ? 'Fragment ' + aText(S.inici) + ' – ' + aText(fi) + ' · durarà ' + aText(dur) : '';
   }
   const parts = [];
   if (S.semitons) parts.push((S.semitons > 0 ? '+' : '') + S.semitons + ' st');
   if (S.cents) parts.push((S.cents > 0 ? '+' : '') + S.cents + 'c');
   if (S.velocitat !== 100) parts.push(S.velocitat + '%');
-  ui.pastilla.querySelector('.text').textContent = parts.length ? parts.join(' · ') : 'MP3';
-  ui.pastilla.classList.toggle('actiu', efectesActius() || S.gravant);
+  ui.boto.querySelector('.text').textContent = parts.length ? parts.join(' · ') : 'MP3';
+  ui.boto.classList.toggle('actiu', efectesActius() || S.gravant);
+  pintaTransport();
 }
 function progres(f, text) {
-  if (!ui.barra) return;
+  if (!ui.panell) return;
   ui.omple.style.width = Math.max(0, Math.min(1, f || 0)) * 100 + '%';
   ui.ocupat = !!f;
   if (text != null) { ui.missatge.className = 'missatge'; ui.missatge.textContent = text; } else pinta();
 }
 function avis(text, error) {
-  if (!ui.barra) return;
+  if (!ui.panell) return;
   if (!obert) obre(true);
   ui.avisActiu = true;
   ui.missatge.className = 'missatge ' + (error ? 'error' : 'ok');
@@ -495,13 +590,15 @@ function avis(text, error) {
   clearTimeout(ui._tAvis); ui._tAvis = setTimeout(() => { ui.avisActiu = false; pinta(); }, 8000);
 }
 
-// només a les pàgines de vídeo; l'estat es refresca sol
+// només a les pàgines de vídeo; el botó es manté a la capçalera i l'estat es refresca
 setInterval(() => {
   const esVideo = location.pathname === '/watch';
   if (esVideo) construeix();
-  if (!ui.barra) return;
-  ui.barra.style.visibility = esVideo ? '' : 'hidden';
-  if (!S.gravant && !ui.ocupat) pinta();
-}, 600);
+  if (!ui.boto) return;
+  posaBoto();
+  ui.boto.style.display = esVideo ? '' : 'none';
+  if (!esVideo && obert) obre(false);
+  if (obert) { situa(); if (!S.gravant && !ui.ocupat) pinta(); else pintaTransport(); }
+}, 250);
 
 })();
