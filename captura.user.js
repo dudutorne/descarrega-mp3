@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 – captura (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.1.0
+// @version      1.2.0
 // @description  Guarda una còpia de l'àudio que YouTube es va baixant, perquè «Descarrega MP3» pugui fer la descàrrega ràpida (⚡).
 // @match        *://www.youtube.com/*
 // @run-at       document-start
@@ -66,7 +66,9 @@
 
   // quan el panell arrenca, demana tot el que ja s'ha guardat
   window.addEventListener('message', e => {
-    if (!e.data || e.data.dmp3 !== 'repeteix') return;
+    if (!e.data) return;
+    if (e.data.dmp3 === 'hola?') { window.postMessage({ dmp3: 'hola' }, location.origin); return; }
+    if (e.data.dmp3 !== 'repeteix') return;
     for (const f of fonts) for (const c of f.trossos) envia(f, c);
   });
 })();
