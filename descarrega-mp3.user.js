@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.5.2
+// @version      1.5.3
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -638,18 +638,23 @@ setInterval(() => {
 // ===================== interfície: botó a la capçalera + panell desplegable (estil Jazz Dojo clar) =====================
 GM_addStyle(`
 @import url('https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;700&display=swap');
-#dmp3-boto, #dmp3-panell {
+#dmp3-panell {
   --bg:#EFEAE0; --surface:#FAF7F1; --surface-2:#E4DED2; --line:#D3CBBC; --ink:#17140F; --muted:#665E50;
   --accent:#C23F2B; --accent-ink:#FFFFFF; --accent-soft:#F4DCD3; --ok:#2E7D4F; --warn:#9A6100;
   font-family:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); line-height:1.15; box-sizing:border-box;
 }
 #dmp3-panell *, #dmp3-panell *::before, #dmp3-panell *::after { box-sizing:border-box; font-family:inherit; }
-#dmp3-boto { height:36px; padding:0 14px 0 5px; margin:0 8px; display:inline-flex; align-items:center; gap:7px; flex:none; border-radius:999px;
-  border:1px solid var(--line); background:var(--surface); font-weight:700; font-size:15px; cursor:pointer; white-space:nowrap; }
+/* botó de la capçalera: mateix estil que «Crea» de YouTube (clar i fosc) */
+#dmp3-boto { all:unset; box-sizing:border-box; height:40px; padding:0 16px; margin:0 8px; display:inline-flex; align-items:center; gap:6px; flex:none;
+  border-radius:20px; background:var(--yt-spec-badge-chip-background, rgba(255,255,255,.1)); color:var(--yt-spec-text-primary, #f1f1f1);
+  font-family:"Roboto","Arial",sans-serif; font-size:14px; font-weight:500; line-height:40px; cursor:pointer; white-space:nowrap; user-select:none; }
+#dmp3-boto:hover { background:var(--yt-spec-button-chip-background-hover, rgba(255,255,255,.2)); }
+#dmp3-boto:active { background:var(--yt-spec-touch-response, rgba(255,255,255,.3)); }
+#dmp3-boto:focus-visible { outline:2px solid var(--yt-spec-text-primary, #fff); outline-offset:2px; }
 #dmp3-boto.flota { position:fixed; top:10px; right:260px; z-index:2147483000; }
-#dmp3-boto .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:14px; }
-#dmp3-boto.actiu { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
-#dmp3-boto.obert { box-shadow:0 0 0 3px rgba(194,63,43,.35); }
+#dmp3-boto .nota { width:24px; height:24px; display:grid; place-items:center; font-size:20px; line-height:1; }
+#dmp3-boto.actiu .nota { color:#C23F2B; }
+#dmp3-boto.obert { background:var(--yt-spec-button-chip-background-hover, rgba(255,255,255,.2)); }
 #dmp3-panell { position:fixed; z-index:2147483001; width:320px; max-height:calc(100vh - 80px); display:none; flex-direction:column;
   background:var(--bg); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.35); overflow:hidden; font-size:14px; }
 #dmp3-panell.obert { display:flex; }
