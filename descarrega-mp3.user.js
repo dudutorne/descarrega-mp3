@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.3.0
+// @version      1.4.0
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -300,23 +300,23 @@ GM_addStyle(`
 #dmp3-boto .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:14px; }
 #dmp3-boto.actiu { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
 #dmp3-boto.obert { box-shadow:0 0 0 3px rgba(194,63,43,.35); }
-#dmp3-panell { position:fixed; z-index:2147483001; width:340px; max-height:calc(100vh - 80px); display:none; flex-direction:column;
+#dmp3-panell { position:fixed; z-index:2147483001; width:320px; max-height:calc(100vh - 80px); display:none; flex-direction:column;
   background:var(--bg); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.35); overflow:hidden; font-size:14px; }
 #dmp3-panell.obert { display:flex; }
-#dmp3-panell .cos { overflow:auto; padding:0 10px 8px; display:flex; flex-direction:column; gap:8px; }
-#dmp3-panell .cap { display:flex; align-items:center; gap:8px; padding:12px 12px 10px; }
+#dmp3-panell .cos { overflow:auto; padding:0 8px 6px; display:flex; flex-direction:column; gap:6px; }
+#dmp3-panell .cap { display:flex; align-items:center; gap:8px; padding:9px 10px 7px 12px; }
 #dmp3-panell .cap .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-size:14px; flex:none; }
-#dmp3-panell .cap b { font-size:19px; font-weight:700; flex:1; }
-#dmp3-panell .targeta { background:var(--surface); border-radius:14px; padding:10px 12px; }
+#dmp3-panell .cap b { font-size:17px; font-weight:700; flex:1; }
+#dmp3-panell .targeta { background:var(--surface); border-radius:12px; padding:7px 10px; }
 #dmp3-panell .capt { display:flex; align-items:center; gap:8px; min-height:26px; }
-#dmp3-panell .capt .nom { font-weight:700; font-size:16px; }
+#dmp3-panell .capt .nom { font-weight:700; font-size:15px; }
 #dmp3-panell .capt .gran { flex:1; text-align:center; font-weight:700; font-size:17px; font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; }
 #dmp3-panell .capt .gran.canviat { color:var(--accent); }
 #dmp3-panell .capt .gran small { font-size:12px; color:var(--muted); font-weight:600; margin-left:4px; }
-#dmp3-panell .lliscador { display:flex; align-items:center; gap:6px; margin-top:6px; }
-#dmp3-panell .fila { display:flex; align-items:center; gap:6px; min-height:30px; }
+#dmp3-panell .lliscador { display:flex; align-items:center; gap:6px; margin-top:2px; }
+#dmp3-panell .fila { display:flex; align-items:center; gap:6px; min-height:28px; }
 #dmp3-panell .fila + .fila { margin-top:4px; }
-#dmp3-panell .et { color:var(--muted); font-weight:600; width:52px; flex:none; }
+#dmp3-panell .et { color:var(--muted); font-weight:600; width:62px; flex:none; white-space:nowrap; }
 #dmp3-panell .espai { flex:1; }
 #dmp3-panell button { font:inherit; font-weight:600; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:999px;
   height:28px; min-width:28px; padding:0 10px; cursor:pointer; display:inline-grid; place-items:center; white-space:nowrap; }
@@ -338,16 +338,9 @@ GM_addStyle(`
 #dmp3-panell .pas button:hover { color:var(--ink); }
 #dmp3-panell .pas .valor { min-width:52px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; cursor:ns-resize; user-select:none; }
 #dmp3-panell .pas.canviat { border-color:var(--accent); } #dmp3-panell .pas.canviat .valor { color:var(--accent); }
-#dmp3-panell .peu { background:var(--surface); border-top:1px solid var(--line); padding:8px 12px 10px; }
-#dmp3-panell .transport { display:flex; align-items:center; justify-content:space-between; gap:4px; }
-#dmp3-panell .transport .play { width:44px; height:44px; border-radius:50%; border:0; background:var(--accent); color:var(--accent-ink); }
-#dmp3-panell .transport .play svg { width:20px; height:20px; }
-#dmp3-panell .transport .ab { font-weight:700; padding:0 10px; }
-#dmp3-panell .transport .ab.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
-#dmp3-panell .temps { text-align:right; font-weight:700; font-size:13px; font-variant-numeric:tabular-nums; color:var(--muted); margin-top:4px; }
-#dmp3-panell .pista { position:relative; height:6px; border-radius:3px; background:var(--surface-2); margin-top:6px; cursor:pointer; }
-#dmp3-panell .pista .frag { position:absolute; top:0; bottom:0; background:var(--accent-soft); border-radius:3px; }
-#dmp3-panell .pista .fet { position:absolute; left:0; top:0; bottom:0; background:var(--accent); border-radius:3px; opacity:.85; }
+#dmp3-panell .peu { background:var(--surface); border-top:1px solid var(--line); padding:8px 10px; }
+#dmp3-panell .ab { font-weight:700; padding:0 10px; height:24px; font-size:12px; }
+#dmp3-panell .ab.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
 #dmp3-panell .grava { position:relative; overflow:hidden; flex:1; height:34px; border:0; background:var(--ink); color:var(--surface); font-weight:700; font-size:15px; }
 #dmp3-panell .grava.gravant { background:var(--accent); color:var(--accent-ink); }
 #dmp3-panell .grava .omple { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.25); }
@@ -355,7 +348,7 @@ GM_addStyle(`
 #dmp3-panell .segment { display:flex; border:1px solid var(--line); border-radius:999px; padding:1px; background:var(--bg); }
 #dmp3-panell .segment button { border:0; height:24px; padding:0 8px; background:transparent; color:var(--muted); }
 #dmp3-panell .segment button.on { background:var(--ink); color:var(--surface); }
-#dmp3-panell .missatge { font-size:12px; font-weight:600; color:var(--muted); text-align:center; margin-top:6px; min-height:14px; }
+#dmp3-panell .missatge { font-size:12px; font-weight:600; color:var(--muted); text-align:center; margin-top:5px; min-height:14px; }
 #dmp3-panell .missatge.ok { color:var(--ok); } #dmp3-panell .missatge.error { color:var(--warn); }
 `);
 
@@ -462,10 +455,11 @@ function obre(si) { obert = si; situa(); pinta(); }
 function situa() {
   if (!ui.panell || !obert) return;
   const r = ui.boto.getBoundingClientRect();
-  const w = 340, marge = 10;
-  let left = Math.min(window.innerWidth - w - marge, Math.max(marge, r.right - w));
-  ui.panell.style.left = left + 'px';
-  ui.panell.style.top = Math.max(marge, r.bottom + 8) + 'px';
+  const marge = 12, top = Math.max(marge, r.bottom + 8);
+  ui.panell.style.left = 'auto';
+  ui.panell.style.right = marge + 'px';                 // ben enganxat a la dreta, lluny de la barra del vídeo
+  ui.panell.style.top = top + 'px';
+  ui.panell.style.maxHeight = (window.innerHeight - top - marge) + 'px';
 }
 window.addEventListener('resize', situa);
 
@@ -493,19 +487,12 @@ function construeix() {
   ui.pintors.push(() => { silencia.replaceChildren((S.silenciaGravant ? ICONA.sense : ICONA.so)()); silencia.classList.toggle('on', S.silenciaGravant); });
 
   const omple = h('div', { class: 'omple' });
-  const textGrava = h('span', {}, '● Grava i descarrega');
+  const textGrava = h('span', {}, '● Descarrega');
   const gravaB = h('button', { class: 'grava', title: 'Grava el fragment amb els canvis i desa\'l a Baixades', onclick: grava }, omple, textGrava);
 
-  // transport
   const v = () => videoActual();
-  const playB = h('button', { class: 'play', title: 'Reprodueix / pausa', onclick: () => { const x = v(); if (!x) return; x.paused ? x.play() : x.pause(); } });
-  const abB = h('button', { class: 'ab', title: 'Repeteix el fragment (A–B)', onclick: () => { S.bucle = !S.bucle; pinta(); } }, 'A–B');
+  const abB = h('button', { class: 'ab', title: 'Repeteix el fragment en bucle (A–B)', onclick: () => { S.bucle = !S.bucle; pinta(); } }, '↻ A–B');
   ui.pintors.push(() => abB.classList.toggle('on', S.bucle));
-  const temps = h('div', { class: 'temps' });
-  const frag = h('div', { class: 'frag' }), fet = h('div', { class: 'fet' });
-  const pista = h('div', { class: 'pista', title: 'Clica per anar-hi', onclick: e => {
-    const x = v(); if (!x || !isFinite(x.duration)) return;
-    const r = pista.getBoundingClientRect(); x.currentTime = (e.clientX - r.left) / r.width * x.duration; } }, frag, fet);
   const missatge = h('div', { class: 'missatge' });
 
   const panell = h('div', { id: 'dmp3-panell', onclick: e => e.stopPropagation() },
@@ -517,24 +504,15 @@ function construeix() {
       targetaLliscador('Afinació', 'cents', -100, 100, 1, x => [(440 * Math.pow(2, x / 1200)).toFixed(1).replace('.', ',') + ' Hz', (x > 0 ? '+' : '') + x + ' c']),
       targetaLliscador('Velocitat', 'velocitat', 50, 150, 1, x => [x + '%', '']),
       h('div', { class: 'targeta' },
-        h('div', { class: 'capt' }, h('span', { class: 'nom' }, 'Fragment')),
-        filaTemps('Inici', 'inici'), filaTemps('Final', 'final')),
-      h('div', { class: 'targeta' },
-        h('div', { class: 'capt' }, h('span', { class: 'nom' }, 'Fades')),
-        filaPas('In', 'fadeIn', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'),
-        filaPas('Out', 'fadeOut', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'))),
+        h('div', { class: 'capt' }, h('span', { class: 'nom' }, 'Fragment'), h('span', { class: 'espai' }), abB),
+        filaTemps('Inici', 'inici'), filaTemps('Final', 'final'),
+        filaPas('Fade in', 'fadeIn', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'),
+        filaPas('Fade out', 'fadeOut', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'))),
     h('div', { class: 'peu' },
-      h('div', { class: 'transport' },
-        h('button', { class: 'ic', title: 'Ves a l\'inici del fragment', onclick: () => { const x = v(); if (x) x.currentTime = S.inici || 0; } }, ICONA.inici()),
-        h('button', { class: 'ic', title: 'Enrere 5 s', onclick: () => { const x = v(); if (x) x.currentTime = Math.max(0, x.currentTime - 5); } }, ICONA.enrere()),
-        playB,
-        h('button', { class: 'ic', title: 'Endavant 5 s', onclick: () => { const x = v(); if (x) x.currentTime += 5; } }, ICONA.endavant()),
-        abB),
-      pista, temps,
-      h('div', { class: 'fila', style: 'margin-top:8px' }, segment, silencia, gravaB),
+      h('div', { class: 'fila' }, segment, silencia, gravaB),
       missatge));
 
-  Object.assign(ui, { boto, panell, omple, textGrava, gravaB, missatge, playB, temps, frag, fet });
+  Object.assign(ui, { boto, panell, omple, textGrava, gravaB, missatge });
   document.body.append(panell);
   posaBoto();
   // clicar fora no el tanca (com Transpose); Esc sí
@@ -542,25 +520,12 @@ function construeix() {
   pinta();
 }
 
-function pintaTransport() {
-  const x = videoActual();
-  if (!ui.panell || !x) return;
-  ui.playB.replaceChildren((x.paused ? ICONA.play : ICONA.pausa)());
-  const d = isFinite(x.duration) ? x.duration : 0;
-  ui.temps.textContent = aText(x.currentTime).replace(/\.\d$/, '') + ' / ' + aText(d).replace(/\.\d$/, '');
-  if (d) {
-    const ini = (S.inici || 0) / d, fi = finalReal() / d;
-    ui.frag.style.left = ini * 100 + '%'; ui.frag.style.width = Math.max(0, fi - ini) * 100 + '%';
-    ui.fet.style.width = (x.currentTime / d) * 100 + '%';
-  }
-}
-
 function pinta() {
   if (!ui.panell) return;
   for (const f of ui.pintors) f();
   ui.panell.classList.toggle('obert', obert);
   ui.boto.classList.toggle('obert', obert);
-  ui.textGrava.textContent = S.gravant ? '■ Atura la gravació' : '● Grava i descarrega';
+  ui.textGrava.textContent = S.gravant ? '■ Atura' : '● Descarrega';
   ui.gravaB.classList.toggle('gravant', S.gravant);
   if (!S.gravant && !ui.ocupat && !ui.avisActiu) {
     const fi = finalReal(), dur = Math.max(0, fi - (S.inici || 0)) / (S.velocitat / 100);
@@ -573,7 +538,6 @@ function pinta() {
   if (S.velocitat !== 100) parts.push(S.velocitat + '%');
   ui.boto.querySelector('.text').textContent = parts.length ? parts.join(' · ') : 'MP3';
   ui.boto.classList.toggle('actiu', efectesActius() || S.gravant);
-  pintaTransport();
 }
 function progres(f, text) {
   if (!ui.panell) return;
@@ -598,7 +562,7 @@ setInterval(() => {
   posaBoto();
   ui.boto.style.display = esVideo ? '' : 'none';
   if (!esVideo && obert) obre(false);
-  if (obert) { situa(); if (!S.gravant && !ui.ocupat) pinta(); else pintaTransport(); }
+  if (obert) { situa(); if (!S.gravant && !ui.ocupat) pinta(); }
 }, 250);
 
 })();
