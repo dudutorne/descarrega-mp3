@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.6.0
+// @version      1.6.1
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -666,17 +666,20 @@ GM_addStyle(`
   font-family:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); line-height:1.15; box-sizing:border-box;
 }
 #dmp3-panell *, #dmp3-panell *::before, #dmp3-panell *::after { box-sizing:border-box; font-family:inherit; }
-/* botó de la capçalera: mateix estil que «Crea» de YouTube (clar i fosc) */
+/* botó de la capçalera: mateix estil que «Crea» de YouTube (mode clar i fosc) */
 #dmp3-boto { all:unset; box-sizing:border-box; height:40px; padding:0 16px; margin:0 8px; display:inline-flex; align-items:center; gap:6px; flex:none;
-  border-radius:20px; background:var(--yt-spec-badge-chip-background, rgba(255,255,255,.1)); color:var(--yt-spec-text-primary, #f1f1f1);
+  border-radius:20px; background:rgba(0,0,0,.05); color:#0f0f0f;
   font-family:"Roboto","Arial",sans-serif; font-size:14px; font-weight:500; line-height:40px; cursor:pointer; white-space:nowrap; user-select:none; }
-#dmp3-boto:hover { background:var(--yt-spec-button-chip-background-hover, rgba(255,255,255,.2)); }
-#dmp3-boto:active { background:var(--yt-spec-touch-response, rgba(255,255,255,.3)); }
-#dmp3-boto:focus-visible { outline:2px solid var(--yt-spec-text-primary, #fff); outline-offset:2px; }
+#dmp3-boto:hover, #dmp3-boto.obert { background:rgba(0,0,0,.1); }
+#dmp3-boto:active { background:rgba(0,0,0,.2); }
+#dmp3-boto:focus-visible { outline:2px solid #0f0f0f; outline-offset:2px; }
+html[dark] #dmp3-boto { background:rgba(255,255,255,.1); color:#f1f1f1; }
+html[dark] #dmp3-boto:hover, html[dark] #dmp3-boto.obert { background:rgba(255,255,255,.2); }
+html[dark] #dmp3-boto:active { background:rgba(255,255,255,.3); }
+html[dark] #dmp3-boto:focus-visible { outline-color:#f1f1f1; }
 #dmp3-boto.flota { position:fixed; top:10px; right:260px; z-index:2147483000; }
 #dmp3-boto .nota { width:24px; height:24px; display:grid; place-items:center; font-size:20px; line-height:1; }
 #dmp3-boto.actiu .nota { color:#C23F2B; }
-#dmp3-boto.obert { background:var(--yt-spec-button-chip-background-hover, rgba(255,255,255,.2)); }
 #dmp3-panell { position:fixed; z-index:2147483001; width:320px; max-height:calc(100vh - 80px); display:none; flex-direction:column;
   background:var(--bg); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.35); overflow:hidden; font-size:14px; }
 #dmp3-panell.obert { display:flex; }
