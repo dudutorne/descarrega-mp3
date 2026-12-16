@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.5.1
+// @version      1.5.2
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -394,7 +394,8 @@ const i_esFinal = (ll, durada) => ll.length && durada - ll[ll.length - 1].t <= l
 const espera = ms => new Promise(ok => setTimeout(ok, ms));
 
 // fa córrer el vídeo a 16x en silenci fins que YouTube s'ha baixat tot el fragment
-async function ompleForats(ini, fi) {
+async function ompleForats(ini, fi, maxMs = Infinity) {
+  let comenca = Date.now();
   const v = video;
   const durada = () => (isFinite(v.duration) ? v.duration : 0);
   if (primerForat(magatzemDelVideo(), ini, fi, 0) == null) return;
@@ -407,6 +408,8 @@ async function ompleForats(ini, fi) {
     let darrerAvanc = Date.now(), millor = forat;
     for (;;) {
       if (S.cancel) throw new Error('cancel');
+      if (hiHaAnunci()) comenca = Date.now();          // mentre hi ha anunci no compta
+      if (Date.now() - comenca > maxMs) break;
       if (!hiHaAnunci()) {
         if (v.playbackRate !== 16) v.playbackRate = 16;
         if (v.paused) v.play().catch(() => {});
@@ -576,7 +579,7 @@ async function descarregaRapida() {
   try {
     if (!magatzemDelVideo()) {
       // potser encara no ha arribat res d'àudio: fem sonar un moment perquè YouTube en comenci a baixar
-      await ompleForats(ini, Math.min(fi, ini + 1));
+      await ompleForats(ini, Math.min(fi, ini + 1), 5000);
       if (!magatzemDelVideo()) throw new Error(hiHaCaptura ? 'sense-dades' : 'sense-captura');
     }
     await ompleForats(ini, fi);
