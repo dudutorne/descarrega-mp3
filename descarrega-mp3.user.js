@@ -1,10 +1,9 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.0.0
-// @description  Escolta i descarrega l'àudio d'un fragment de YouTube canviant-ne la velocitat, la tonalitat i l'afinació en temps real.
+// @version      1.1.0
+// @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
-// @match        *://m.youtube.com/*
 // @run-at       document-idle
 // @noframes
 // @grant        GM_addStyle
@@ -20,24 +19,17 @@
 'use strict';
 
 // ===================== estat =====================
-const S = {
-  inici: 0, final: null,        // segons del vídeo (final null = fins al final)
-  velocitat: 100,               // %
-  semitons: 0,                  // -12..+12
-  cents: 0,                     // -100..+100
-  bucle: false,
-  format: 'mp3',
-  silenciaGravant: false,
-  gravant: false,
-};
+const DEFECTE = { inici: 0, final: null, velocitat: 100, semitons: 0, cents: 0, fadeIn: 0, fadeOut: 0, bucle: false };
+const S = { ...DEFECTE, format: 'mp3', silenciaGravant: false, gravant: false };
 
 let video = null, ctx = null, font = null, proc = null, monitor = null, st = null;
 const BLOC = 4096;
-let gravacio = null;             // { L: [], R: [], fins: segons }
+let gravacio = null;
 
 const $ = (sel, arrel = document) => arrel.querySelector(sel);
 const player = () => $('#movie_player');
 const hiHaAnunci = () => { const p = player(); return !!p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting')); };
+const videoActual = () => video || $('#movie_player video');
 
 // ===================== temps =====================
 function aText(s) {
@@ -53,11 +45,27 @@ function deText(t) {
   if (p.some(isNaN)) return null;
   return p.reduce((a, n) => a * 60 + n, 0);
 }
-const finalReal = () => (S.final != null ? S.final : (video && isFinite(video.duration) ? video.duration : 0));
+const finalReal = () => {
+  if (S.final != null) return S.final;
+  const v = videoActual();
+  return v && isFinite(v.duration) ? v.duration : 0;
+};
+
+// ===================== fades =====================
+const corba = x => Math.sin(Math.max(0, Math.min(1, x)) * Math.PI / 2);     // corba suau
+// guany en un moment del vídeo (segons de vídeo); els segons de fade són segons d'àudio resultant
+function guanyFade(t) {
+  const ini = S.inici || 0, fi = finalReal(), r = S.velocitat / 100;
+  if (!(fi > ini) || t < ini || t > fi) return 1;
+  let g = 1;
+  if (S.fadeIn > 0) g = Math.min(g, corba((t - ini) / (S.fadeIn * r)));
+  if (S.fadeOut > 0) g = Math.min(g, corba((fi - t) / (S.fadeOut * r)));
+  return g;
+}
 
 // ===================== àudio =====================
-function semitonsTotals() { return S.semitons + S.cents / 100; }
-const efectesActius = () => S.velocitat !== 100 || S.semitons !== 0 || S.cents !== 0;
+const semitonsTotals = () => S.semitons + S.cents / 100;
+const efectesActius = () => S.velocitat !== 100 || S.semitons !== 0 || S.cents !== 0 || S.fadeIn > 0 || S.fadeOut > 0;
 
 function iniciaAudio() {
   const v = $('#movie_player video') || $('video');
@@ -68,7 +76,7 @@ function iniciaAudio() {
     ctx = ctx || new AudioContext({ latencyHint: 'playback' });
     font = ctx.createMediaElementSource(v);
   } catch (e) {
-    avis('No puc connectar-me a l\'àudio d\'aquest vídeo. Si tens l\'extensió Transpose activa en aquesta pestanya, desactiva-la i recarrega la pàgina.', true);
+    avis('No em puc connectar a l\'àudio d\'aquest vídeo. Si tens Transpose actiu en aquesta pestanya, desactiva\'l i recarrega la pàgina.', true);
     return false;
   }
   video = v;
@@ -85,24 +93,30 @@ function iniciaAudio() {
     const outL = ev.outputBuffer.getChannelData(0), outR = ev.outputBuffer.getChannelData(1);
     const n = inL.length;
     let real = true;
-    if (semitonsTotals() === 0) {               // sense canvi de to: passa directe
+    if (semitonsTotals() === 0) {
       outL.set(inL); outR.set(inR);
     } else {
       for (let i = 0; i < n; i++) { entrada[2 * i] = inL[i]; entrada[2 * i + 1] = inR[i]; }
       st.inputBuffer.putSamples(entrada, 0, n);
       st.process();
-      // si s'acumula massa retard, en llencem una mica perquè no s'endarrereixi
       if (st.outputBuffer.frameCount > 4 * n) st.outputBuffer.receive(st.outputBuffer.frameCount - 2 * n);
       if (st.outputBuffer.frameCount >= n) {
         st.outputBuffer.receiveSamples(sortida, n);
         for (let i = 0; i < n; i++) { outL[i] = sortida[2 * i]; outR[i] = sortida[2 * i + 1]; }
-      } else {                                   // encara s'està omplint: silenci
-        outL.fill(0); outR.fill(0); real = false;
-      }
+      } else { outL.fill(0); outR.fill(0); real = false; }
     }
+    // la gravació es desa sense fades: s'hi apliquen exactes en acabar
     if (gravacio && real && !hiHaAnunci() && !video.paused) {
       gravacio.L.push(Float32Array.from(outL));
       gravacio.R.push(Float32Array.from(outR));
+    }
+    // fades per escoltar-los en directe
+    if ((S.fadeIn > 0 || S.fadeOut > 0) && !hiHaAnunci()) {
+      const t0 = video.currentTime, dt = (n / ctx.sampleRate) * video.playbackRate;
+      const g0 = guanyFade(t0), g1 = guanyFade(t0 + dt);
+      if (g0 !== 1 || g1 !== 1) {
+        for (let i = 0; i < n; i++) { const g = g0 + (g1 - g0) * (i / n); outL[i] *= g; outR[i] *= g; }
+      }
     }
   };
   font.connect(proc); proc.connect(monitor); monitor.connect(ctx.destination);
@@ -111,24 +125,22 @@ function iniciaAudio() {
 }
 
 function aplicaEfectes() {
-  if (!video && !efectesActius()) return;
+  if (!video && !efectesActius()) { pinta(); return; }
   if (!iniciaAudio()) return;
   const nou = semitonsTotals(), abans = st._ultim ?? 0;
   if (Math.abs(abans - nou) > 1e-9) {
-    if (abans === 0) st.clear();                 // venim de so directe: buidem restes antigues
+    if (abans === 0) st.clear();
     st.pitchSemitones = nou; st._ultim = nou;
   }
   actualitzaVelocitat();
-  actualitzaBoto();
+  pinta();
 }
 
 function actualitzaVelocitat() {
   if (!video || hiHaAnunci()) return;           // durant l'anunci mana el Salta anuncis
   const r = S.velocitat / 100;
   video.preservesPitch = true;
-  if (Math.abs(video.playbackRate - r) > 1e-3 && (S.velocitat !== 100 || video._dmp3Forcat)) {
-    video.playbackRate = r;
-  }
+  if (Math.abs(video.playbackRate - r) > 1e-3 && (S.velocitat !== 100 || video._dmp3Forcat)) video.playbackRate = r;
   video._dmp3Forcat = S.velocitat !== 100;
 }
 
@@ -141,15 +153,16 @@ async function grava() {
   if (!(fi > ini)) { avis('El final ha de ser després de l\'inici.', true); return; }
   if ((fi - ini) > 20 * 60) { avis('Fragment massa llarg (màxim 20 minuts).', true); return; }
 
-  S.gravant = true; pintaEstat();
+  S.gravant = true; pinta();
   const volum = { volume: video.volume, muted: video.muted };
   video.pause();
   video.currentTime = ini;
   await new Promise(ok => { const f = () => { video.removeEventListener('seeked', f); ok(); }; video.addEventListener('seeked', f); setTimeout(ok, 1500); });
   st.clear();
-  video.muted = false; video.volume = 1;          // gravem el so original sencer
-  monitor.gain.value = S.silenciaGravant ? 0 : volum.muted ? 0 : volum.volume;
-  gravacio = { L: [], R: [], ini, fi, volum };
+  video.muted = false; video.volume = 1;
+  monitor.gain.value = S.silenciaGravant || volum.muted ? 0 : volum.volume;
+  gravacio = { L: [], R: [], ini, fi, volum, velocitat: S.velocitat, fadeIn: S.fadeIn, fadeOut: S.fadeOut,
+               semitons: S.semitons, cents: S.cents };
   await ctx.resume();
   await video.play().catch(() => {});
 }
@@ -163,37 +176,41 @@ function aturaGravacio(cancel) {
     if (g) { video.volume = g.volum.volume; video.muted = g.volum.muted; }
   }
   if (monitor) monitor.gain.value = 1;
-  pintaEstat();
-  if (!g || cancel) { if (cancel) avis('Gravació aturada.'); return; }
+  pinta();
+  if (!g || cancel) { if (cancel && g) avis('Gravació aturada.'); return; }
   desa(g);
 }
 
 async function desa(g) {
-  const frames = g.L.reduce((a, b) => a + b.length, 0);
+  const sr = ctx.sampleRate;
+  let frames = g.L.reduce((a, b) => a + b.length, 0);
   if (!frames) { avis('No s\'ha gravat res. Torna-ho a provar amb el vídeo sonant.', true); return; }
+  const esperat = Math.round((g.fi - g.ini) / (g.velocitat / 100) * sr);
+  frames = Math.min(frames, esperat);                       // tallem exactament al final
   const L = new Float32Array(frames), R = new Float32Array(frames);
   let o = 0;
-  for (let i = 0; i < g.L.length; i++) { L.set(g.L[i], o); R.set(g.R[i], o); o += g.L[i].length; }
-  const sr = ctx.sampleRate;
-  let blob;
-  if (S.format === 'wav') {
-    blob = wav(L, R, sr);
-  } else {
-    blob = await mp3(L, R, sr);
+  for (let i = 0; i < g.L.length && o < frames; i++) {
+    const m = Math.min(g.L[i].length, frames - o);
+    L.set(g.L[i].subarray(0, m), o); R.set(g.R[i].subarray(0, m), o); o += m;
   }
+  const nIn = Math.min(frames, Math.round(g.fadeIn * sr)), nOut = Math.min(frames, Math.round(g.fadeOut * sr));
+  for (let i = 0; i < nIn; i++) { const k = corba(i / nIn); L[i] *= k; R[i] *= k; }
+  for (let i = 0; i < nOut; i++) { const k = corba(i / nOut); L[frames - 1 - i] *= k; R[frames - 1 - i] *= k; }
+
+  const blob = S.format === 'wav' ? wav(L, R, sr) : await mp3(L, R, sr);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = nomFitxer(g) + '.' + S.format;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  barra(0);
-  avis('Descarregat: ' + a.download);
+  progres(0);
+  avis('Desat a Baixades: ' + a.download);
 }
 
 const aInt16 = x => { const y = new Int16Array(x.length); for (let i = 0; i < x.length; i++) { const v = Math.max(-1, Math.min(1, x[i])); y[i] = v < 0 ? v * 0x8000 : v * 0x7fff; } return y; };
 
 async function mp3(L, R, sr) {
-  if (typeof lamejs === 'undefined') { avis('No s\'ha pogut carregar el codificador MP3: es desa en WAV.', true); return wav(L, R, sr); }
+  if (typeof lamejs === 'undefined') { avis('No s\'ha pogut carregar el codificador MP3: es desa en WAV.', true); S.format = 'wav'; return wav(L, R, sr); }
   const enc = new lamejs.Mp3Encoder(2, sr, 192);
   const l = aInt16(L), r = aInt16(R), parts = [];
   const pas = 1152 * 40;
@@ -202,7 +219,7 @@ async function mp3(L, R, sr) {
       const b = enc.encodeBuffer(l.subarray(j, j + 1152), r.subarray(j, j + 1152));
       if (b.length) parts.push(new Uint8Array(b));
     }
-    barra(i / l.length, 'Creant MP3…');
+    progres(i / l.length, 'Creant l\'MP3…');
     await new Promise(ok => setTimeout(ok, 0));
   }
   const f = enc.flush(); if (f.length) parts.push(new Uint8Array(f));
@@ -222,68 +239,117 @@ function wav(L, R, sr) {
 }
 
 function nomFitxer(g) {
-  const titol = (document.title || 'youtube').replace(/ - YouTube$/, '');
-  const net = s => s.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const titol = (document.title || 'youtube').replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '');
+  const net = s => s.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
   const t = s => aText(s).replace(':', 'm').replace('.', 's').replace(/s\d$/, 's');
   const extres = [t(g.ini) + '-' + t(g.fi)];
-  if (S.semitons) extres.push((S.semitons > 0 ? '+' : '') + S.semitons + 'st');
-  if (S.cents) extres.push((S.cents > 0 ? '+' : '') + S.cents + 'c');
-  if (S.velocitat !== 100) extres.push('vel' + S.velocitat);
+  if (g.semitons) extres.push(g.semitons + 'st');
+  if (g.cents) extres.push(g.cents + 'c');
+  if (g.velocitat !== 100) extres.push('vel' + g.velocitat);
   return net(titol + ' ' + extres.join(' '));
 }
+
+// ===================== canvi de vídeo: tot torna a l'inici =====================
+function idDelVideo() { try { return new URL(location.href).searchParams.get('v'); } catch (_) { return null; } }
+let idAnterior = idDelVideo();
+function reiniciaTot() {
+  if (gravacio) aturaGravacio(true);
+  const teniaVelocitat = S.velocitat !== 100;
+  Object.assign(S, DEFECTE);
+  if (st) { st.clear(); st.pitchSemitones = 0; st._ultim = 0; }
+  if (video && teniaVelocitat && !hiHaAnunci()) { video.playbackRate = 1; video._dmp3Forcat = false; }
+  pinta();
+}
+setInterval(() => {
+  const id = idDelVideo();
+  if (id === idAnterior) return;
+  idAnterior = id;
+  reiniciaTot();
+}, 300);
 
 // ===================== bucle de control =====================
 setInterval(() => {
   const v = $('#movie_player video');
-  if (v && video && v !== video && !v._descarregaMp3) video = null;  // element de vídeo nou: es connectarà quan calgui
+  if (v && video && v !== video && !v._descarregaMp3) video = null;
   if (!video) return;
   actualitzaVelocitat();
   if (hiHaAnunci()) return;
-  const fi = finalReal();
   if (gravacio) {
-    const marge = (2 * BLOC) / ctx.sampleRate + 0.15;   // per no tallar l'últim tros pel retard del processat
-    barra((video.currentTime - gravacio.ini) / (gravacio.fi - gravacio.ini), 'Gravant… ' + aText(video.currentTime) + ' / ' + aText(gravacio.fi));
-    if (video.currentTime >= gravacio.fi + marge * (S.velocitat / 100) || video.ended) aturaGravacio(false);
+    const marge = (2 * BLOC) / ctx.sampleRate + 0.2;
+    progres((video.currentTime - gravacio.ini) / (gravacio.fi - gravacio.ini),
+      'Gravant… ' + aText(video.currentTime) + ' de ' + aText(gravacio.fi));
+    if (video.currentTime >= gravacio.fi + marge * (gravacio.velocitat / 100) || video.ended) aturaGravacio(false);
     return;
   }
+  const fi = finalReal();
   if (S.bucle && fi > S.inici && video.currentTime >= fi) video.currentTime = S.inici;
 }, 50);
 
-// canvi de vídeo dins de YouTube: el fragment torna a ser el vídeo sencer
-let darreraUrl = location.href;
-setInterval(() => {
-  if (location.href === darreraUrl) return;
-  darreraUrl = location.href;
-  if (gravacio) aturaGravacio(true);
-  S.inici = 0; S.final = null; S.bucle = false;
-  pintaEstat();
-}, 500);
-
-// ===================== interfície =====================
+// ===================== interfície (estil Jazz Dojo) =====================
 GM_addStyle(`
-#dmp3-boto{position:fixed;left:16px;bottom:16px;z-index:2147483000;height:40px;min-width:40px;padding:0 12px;border-radius:20px;border:0;
-  background:#0f0f0f;color:#fff;font:600 14px Roboto,Arial,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-#dmp3-boto.actiu{background:#c00}
-#dmp3-panell{position:fixed;left:16px;bottom:64px;z-index:2147483000;width:310px;background:#1f1f1f;color:#f1f1f1;border-radius:12px;
-  padding:14px 16px;font:13px/1.4 Roboto,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none}
-#dmp3-panell.obert{display:block}
-#dmp3-panell h3{margin:0 0 10px;font-size:15px}
-#dmp3-panell .fila{display:flex;align-items:center;gap:6px;margin:6px 0}
-#dmp3-panell label{min-width:72px;color:#aaa}
-#dmp3-panell input[type=text]{width:70px;background:#121212;color:#fff;border:1px solid #444;border-radius:6px;padding:4px 6px;font:inherit}
-#dmp3-panell input[type=range]{flex:1;accent-color:#3ea6ff}
-#dmp3-panell .val{min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
-#dmp3-panell button{background:#333;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit}
-#dmp3-panell button:hover{background:#444}
-#dmp3-panell button.gran{width:100%;padding:9px;margin-top:8px;background:#3ea6ff;color:#000;font-weight:600}
-#dmp3-panell button.gran.gravant{background:#c00;color:#fff}
-#dmp3-panell .sep{border-top:1px solid #333;margin:10px 0}
-#dmp3-panell select{background:#121212;color:#fff;border:1px solid #444;border-radius:6px;padding:3px}
-#dmp3-panell .barra{height:4px;background:#333;border-radius:2px;margin-top:8px;overflow:hidden}
-#dmp3-panell .barra>div{height:100%;width:0;background:#3ea6ff}
-#dmp3-panell .estat{color:#aaa;font-size:12px;min-height:16px;margin-top:4px}
-#dmp3-panell .avis{font-size:12px;margin-top:6px;color:#9fd}
-#dmp3-panell .avis.error{color:#ff8a80}
+@import url('https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;700&display=swap');
+#dmp3-boto, #dmp3-panell {
+  --bg:#17140F; --surface:#201C16; --surface-2:#2A251E; --line:#3A3329; --ink:#F1ECE1; --muted:#A69C8B;
+  --accent:#D9553E; --accent-ink:#FFF8F2; --accent-soft:#3B211A;
+  --f:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:var(--f); color:var(--ink); box-sizing:border-box;
+}
+#dmp3-panell *, #dmp3-panell *::before, #dmp3-panell *::after { box-sizing:border-box; font-family:inherit; }
+#dmp3-boto { position:fixed; left:18px; bottom:18px; z-index:2147483000; height:44px; padding:0 18px 0 14px; border-radius:999px;
+  border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:16px; font-weight:700; letter-spacing:.02em;
+  display:flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 6px 24px rgba(0,0,0,.4); }
+#dmp3-boto .nota { width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-ink);
+  display:grid; place-items:center; font-size:14px; }
+#dmp3-boto.actiu { background:var(--accent-soft); border-color:var(--accent); }
+#dmp3-panell { position:fixed; left:18px; bottom:72px; z-index:2147483000; width:392px; max-height:calc(100vh - 100px); overflow:auto;
+  background:var(--bg); border:1px solid var(--line); border-radius:20px; padding:14px; font-size:14px;
+  box-shadow:0 14px 48px rgba(0,0,0,.55); display:none; }
+#dmp3-panell.obert { display:block; }
+#dmp3-panell .cap { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+#dmp3-panell .titol { border-left:4px solid var(--accent); padding-left:10px; line-height:1.1; }
+#dmp3-panell .titol b { display:block; font-size:20px; font-weight:700; }
+#dmp3-panell .titol span { font-size:12px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; }
+#dmp3-panell .targeta { background:var(--surface); border-radius:16px; padding:10px 12px; margin-bottom:8px; }
+#dmp3-panell .seccio { font-size:11px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; margin:0 0 4px; }
+#dmp3-panell .fila { display:flex; align-items:center; gap:8px; min-height:32px; }
+#dmp3-panell .fila + .fila { margin-top:4px; }
+#dmp3-panell .etiqueta { width:78px; flex:none; color:var(--muted); font-weight:600; }
+#dmp3-panell .espai { flex:1; }
+#dmp3-panell button { font:inherit; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:999px;
+  height:30px; min-width:30px; padding:0 12px; cursor:pointer; display:inline-grid; place-items:center; font-weight:600; }
+#dmp3-panell button:hover { border-color:var(--muted); }
+#dmp3-panell button.icona { padding:0; width:30px; color:var(--muted); background:transparent; }
+#dmp3-panell button.icona:hover { color:var(--ink); }
+#dmp3-panell button.icona.canviat { color:var(--accent); border-color:var(--accent); }
+#dmp3-panell button.icona svg { width:16px; height:16px; }
+#dmp3-panell input[type=text] { font:inherit; font-weight:600; width:92px; height:30px; padding:0 12px; color:var(--ink);
+  background:var(--surface-2); border:1px solid var(--line); border-radius:999px; outline:none; font-variant-numeric:tabular-nums; }
+#dmp3-panell input[type=text]:focus { border-color:var(--accent); }
+#dmp3-panell input[type=text]::placeholder { color:var(--muted); }
+#dmp3-panell .pas { display:flex; align-items:center; height:30px; border:1px solid var(--line); border-radius:999px; background:var(--surface-2); }
+#dmp3-panell .pas button { border:0; background:transparent; height:28px; min-width:30px; padding:0; color:var(--muted); font-size:18px; }
+#dmp3-panell .pas button:hover { color:var(--ink); }
+#dmp3-panell .pas .valor { min-width:70px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+#dmp3-panell input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:2px; background:var(--line); outline:none; margin:6px 0 2px; display:block; }
+#dmp3-panell input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--ink); border:3px solid var(--accent); cursor:pointer; }
+#dmp3-panell .control + .control { margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
+#dmp3-panell .interruptor { display:flex; align-items:center; gap:10px; cursor:pointer; color:var(--ink); user-select:none; }
+#dmp3-panell .interruptor input { display:none; }
+#dmp3-panell .interruptor i { width:38px; height:22px; border-radius:999px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+#dmp3-panell .interruptor i::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--ink); transition:left .15s; }
+#dmp3-panell .interruptor input:checked + i { background:var(--accent); }
+#dmp3-panell .interruptor input:checked + i::after { left:19px; }
+#dmp3-panell .segment { display:flex; background:var(--surface-2); border:1px solid var(--line); border-radius:999px; padding:2px; }
+#dmp3-panell .segment button { border:0; height:28px; background:transparent; color:var(--muted); }
+#dmp3-panell .segment button.on { background:var(--ink); color:var(--bg); }
+#dmp3-panell .gran { position:relative; overflow:hidden; width:100%; height:44px; margin-top:2px; border:0; background:var(--accent); color:var(--accent-ink);
+  font-size:17px; font-weight:700; letter-spacing:.02em; }
+#dmp3-panell .gran:hover { filter:brightness(1.08); }
+#dmp3-panell .gran .omple { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.18); }
+#dmp3-panell .gran span { position:relative; }
+#dmp3-panell .estat { margin-top:8px; font-size:13px; color:var(--muted); min-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
+#dmp3-panell .avis { margin-top:4px; font-size:13px; color:#7FB77E; text-align:center; }
+#dmp3-panell .avis.error { color:#E3A33B; }
 `);
 
 function h(tag, props = {}, ...fills) {
@@ -297,105 +363,128 @@ function h(tag, props = {}, ...fills) {
   for (const f of fills) if (f != null) el.append(f);
   return el;
 }
+function iconaTorna() {   // cercle amb fletxa
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+  for (const d of ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); svg.append(p); }
+  return svg;
+}
+const ui = { pintors: [] };
+function botoTorna(claus) {
+  const b = h('button', { class: 'icona', title: 'Torna com estava', onclick: () => { for (const k of claus) S[k] = DEFECTE[k]; aplicaEfectes(); } }, iconaTorna());
+  ui.pintors.push(() => b.classList.toggle('canviat', claus.some(k => S[k] !== DEFECTE[k])));
+  return b;
+}
 
-const ui = {};
-function lliscador(nom, min, max, pas, clau, format) {
-  const val = h('span', { class: 'val' });
+function control(nom, clau, min, max, pas, format) {
+  const valor = h('span', { class: 'valor' });
   const r = h('input', { type: 'range', min, max, step: pas });
-  const pinta = () => { r.value = S[clau]; val.textContent = format(S[clau]); };
-  r.addEventListener('input', () => { S[clau] = Number(r.value); pinta(); aplicaEfectes(); });
-  r.addEventListener('dblclick', () => { S[clau] = clau === 'velocitat' ? 100 : 0; pinta(); aplicaEfectes(); });
-  const menys = h('button', { onclick: () => { S[clau] = Math.max(min, S[clau] - pas); pinta(); aplicaEfectes(); } }, '−');
-  const mes = h('button', { onclick: () => { S[clau] = Math.min(max, S[clau] + pas); pinta(); aplicaEfectes(); } }, '+');
-  ui['pinta_' + clau] = pinta;
-  return h('div', { class: 'fila' }, h('label', {}, nom), menys, r, mes, val);
+  const posa = v => { S[clau] = Math.round(Math.max(min, Math.min(max, v)) / pas) * pas; S[clau] = +S[clau].toFixed(2); aplicaEfectes(); };
+  r.addEventListener('input', () => posa(Number(r.value)));
+  ui.pintors.push(() => { if (document.activeElement !== r) r.value = S[clau]; valor.textContent = format(S[clau]); });
+  return h('div', { class: 'control' },
+    h('div', { class: 'fila' },
+      h('span', { class: 'etiqueta' }, nom), h('span', { class: 'espai' }),
+      h('div', { class: 'pas' },
+        h('button', { title: 'Menys', onclick: () => posa(S[clau] - pas) }, '−'), valor,
+        h('button', { title: 'Més', onclick: () => posa(S[clau] + pas) }, '+')),
+      botoTorna([clau])),
+    r);
 }
 function campTemps(nom, clau) {
-  const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'final' : '0:00.0' });
-  inp.addEventListener('change', () => { S[clau] = deText(inp.value); if (clau === 'inici' && S.inici == null) S.inici = 0; pintaEstat(); });
-  const ara = h('button', { title: 'Posa el moment actual del vídeo', onclick: () => { if (video || iniciaVideo()) { S[clau] = Math.round(currentVideo().currentTime * 10) / 10; pintaEstat(); } } }, 'Ara');
-  const anar = h('button', { title: 'Ves-hi', onclick: () => { const v = currentVideo(); if (v) v.currentTime = clau === 'inici' ? S.inici : finalReal(); } }, '▶');
-  ui['camp_' + clau] = inp;
-  return h('div', { class: 'fila' }, h('label', {}, nom), inp, ara, anar);
+  const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'al final' : '0:00.0' });
+  inp.addEventListener('change', () => { S[clau] = deText(inp.value); if (clau === 'inici' && S.inici == null) S.inici = 0; pinta(); });
+  ui.pintors.push(() => { if (document.activeElement !== inp) inp.value = S[clau] == null ? '' : aText(S[clau]); });
+  return h('div', { class: 'fila' },
+    h('span', { class: 'etiqueta' }, nom), inp,
+    h('button', { title: 'Posa el moment actual del vídeo', onclick: () => { const v = videoActual(); if (v) { S[clau] = Math.round(v.currentTime * 10) / 10; pinta(); } } }, 'Ara'),
+    h('button', { class: 'icona', title: 'Ves-hi', onclick: () => { const v = videoActual(); if (v) v.currentTime = clau === 'inici' ? (S.inici || 0) : Math.max(0, finalReal() - 3); } }, '▶'),
+    h('span', { class: 'espai' }),
+    botoTorna([clau]));
 }
-const currentVideo = () => video || $('#movie_player video');
-const iniciaVideo = () => !!currentVideo();
+function interruptor(text, clau) {
+  const c = h('input', { type: 'checkbox', onchange: e => { S[clau] = e.target.checked; pinta(); } });
+  ui.pintors.push(() => { c.checked = !!S[clau]; });
+  return h('label', { class: 'interruptor' }, c, h('i'), text);
+}
 
 function construeix() {
   if ($('#dmp3-boto')) return;
-  const boto = h('button', { id: 'dmp3-boto', title: 'Descarrega MP3', onclick: () => { ui.panell.classList.toggle('obert'); pintaEstat(); } }, '♪ MP3');
-  const bucle = h('input', { type: 'checkbox', onchange: e => { S.bucle = e.target.checked; } });
-  const silencia = h('input', { type: 'checkbox', onchange: e => { S.silenciaGravant = e.target.checked; } });
-  const format = h('select', { onchange: e => { S.format = e.target.value; } },
-    h('option', { value: 'mp3' }, 'MP3 (192 kbps)'), h('option', { value: 'wav' }, 'WAV (sense pèrdua)'));
-  const gravaBoto = h('button', { class: 'gran', onclick: grava }, '⬇ Grava i descarrega');
-  const reinicia = h('button', { onclick: () => { S.velocitat = 100; S.semitons = 0; S.cents = 0; pintaEstat(); aplicaEfectes(); } }, 'Treu els canvis');
+  const boto = h('button', { id: 'dmp3-boto', title: 'Descarrega MP3', onclick: () => { ui.panell.classList.toggle('obert'); pinta(); } },
+    h('span', { class: 'nota' }, '♪'), h('span', { class: 'text' }, 'MP3'));
+  const segment = h('div', { class: 'segment' });
+  for (const [v, t] of [['mp3', 'MP3'], ['wav', 'WAV']]) {
+    const b = h('button', { onclick: () => { S.format = v; pinta(); } }, t);
+    ui.pintors.push(() => b.classList.toggle('on', S.format === v));
+    segment.append(b);
+  }
+  const omple = h('div', { class: 'omple' });
+  const textGran = h('span', {}, 'Grava i descarrega');
+  const gran = h('button', { class: 'gran', onclick: grava }, omple, textGran);
+  const estat = h('div', { class: 'estat' }), avisEl = h('div', { class: 'avis' });
+
   const panell = h('div', { id: 'dmp3-panell' },
-    h('h3', {}, 'Descarrega MP3'),
-    campTemps('Inici', 'inici'),
-    campTemps('Final', 'final'),
-    h('div', { class: 'fila' }, h('label', {}, ''), h('label', { style: 'min-width:0;color:#ddd' }, bucle, ' Repeteix el fragment')),
-    h('div', { class: 'sep' }),
-    lliscador('Velocitat', 50, 150, 1, 'velocitat', v => v + '%'),
-    lliscador('Tonalitat', -12, 12, 1, 'semitons', v => (v > 0 ? '+' : '') + v + ' st'),
-    lliscador('Afinació', -100, 100, 1, 'cents', v => (v > 0 ? '+' : '') + v + ' c'),
-    h('div', { class: 'fila' }, h('label', {}, ''), reinicia),
-    h('div', { class: 'sep' }),
-    h('div', { class: 'fila' }, h('label', {}, 'Format'), format),
-    h('div', { class: 'fila' }, h('label', {}, ''), h('label', { style: 'min-width:0;color:#ddd' }, silencia, ' No ho facis sonar mentre grava')),
-    gravaBoto,
-    h('div', { class: 'barra' }, h('div')),
-    h('div', { class: 'estat' }),
-    h('div', { class: 'avis' })
-  );
-  Object.assign(ui, { boto, panell, gravaBoto, bucle });
+    h('div', { class: 'cap' },
+      h('div', { class: 'titol' }, h('b', {}, 'Descarrega MP3'), h('span', {}, 'fragment · to · velocitat')),
+      h('div', {}, botoTorna(Object.keys(DEFECTE)),
+        h('button', { class: 'icona', title: 'Tanca', onclick: () => panell.classList.remove('obert') }, '✕'))),
+    h('div', { class: 'targeta' }, h('div', { class: 'seccio' }, 'Fragment'),
+      campTemps('Inici', 'inici'), campTemps('Final', 'final'),
+      h('div', { class: 'fila' }, h('span', { class: 'etiqueta' }), interruptor('Repeteix el fragment', 'bucle'))),
+    h('div', { class: 'targeta' }, h('div', { class: 'seccio' }, 'So'),
+      control('Velocitat', 'velocitat', 50, 150, 1, v => v + ' %'),
+      control('Tonalitat', 'semitons', -12, 12, 1, v => (v > 0 ? '+' : '') + v + ' st'),
+      control('Afinació', 'cents', -100, 100, 1, v => (v > 0 ? '+' : '') + v + ' c')),
+    h('div', { class: 'targeta' }, h('div', { class: 'seccio' }, 'Fades'),
+      control('Fade in', 'fadeIn', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no'),
+      control('Fade out', 'fadeOut', 0, 10, 0.5, v => v ? v.toFixed(1) + ' s' : 'no')),
+    h('div', { class: 'targeta' },
+      h('div', { class: 'fila' }, h('span', { class: 'etiqueta' }, 'Format'), segment),
+      h('div', { class: 'fila' }, interruptor('No ho facis sonar mentre grava', 'silenciaGravant'))),
+    gran, estat, avisEl);
+
+  Object.assign(ui, { boto, panell, gran, omple, textGran, estat, avisEl });
   document.body.append(boto, panell);
-  pintaEstat();
+  pinta();
 }
 
-function pintaEstat() {
+function pinta() {
   if (!ui.panell) return;
-  for (const k of ['velocitat', 'semitons', 'cents']) ui['pinta_' + k]();
-  if (document.activeElement !== ui.camp_inici) ui.camp_inici.value = aText(S.inici);
-  if (document.activeElement !== ui.camp_final) ui.camp_final.value = S.final == null ? '' : aText(S.final);
-  ui.bucle.checked = S.bucle;
-  ui.gravaBoto.textContent = S.gravant ? '■ Atura la gravació' : '⬇ Grava i descarrega';
-  ui.gravaBoto.classList.toggle('gravant', S.gravant);
-  const durada = Math.max(0, finalReal() - (S.inici || 0)) / (S.velocitat / 100);
-  ui.panell.querySelector('.estat').textContent = S.gravant ? '' :
-    'Fragment: ' + aText(S.inici) + ' – ' + aText(finalReal()) + (durada ? '  ·  gravar-lo triga ' + aText(durada) : '');
-  actualitzaBoto();
-}
-function actualitzaBoto() {
-  if (!ui.boto) return;
+  for (const f of ui.pintors) f();
+  ui.textGran.textContent = S.gravant ? 'Atura la gravació' : 'Grava i descarrega';
+  if (!S.gravant && !ui.ocupat) {
+    const fi = finalReal(), dur = Math.max(0, fi - (S.inici || 0)) / (S.velocitat / 100);
+    ui.estat.textContent = fi ? 'Fragment ' + aText(S.inici) + ' – ' + aText(fi) + '  ·  durarà ' + aText(dur) : '';
+  }
   const parts = [];
   if (S.semitons) parts.push((S.semitons > 0 ? '+' : '') + S.semitons);
   if (S.cents) parts.push((S.cents > 0 ? '+' : '') + S.cents + 'c');
   if (S.velocitat !== 100) parts.push(S.velocitat + '%');
-  ui.boto.textContent = parts.length ? '♪ ' + parts.join(' ') : '♪ MP3';
+  ui.boto.querySelector('.text').textContent = parts.length ? parts.join('  ') : 'MP3';
   ui.boto.classList.toggle('actiu', efectesActius() || S.gravant);
 }
-function barra(f, text) {
+function progres(f, text) {
   if (!ui.panell) return;
-  ui.panell.querySelector('.barra>div').style.width = Math.max(0, Math.min(1, f || 0)) * 100 + '%';
-  if (text != null) ui.panell.querySelector('.estat').textContent = text;
-  else if (!f) pintaEstat();
+  ui.omple.style.width = Math.max(0, Math.min(1, f || 0)) * 100 + '%';
+  ui.ocupat = !!f;
+  if (text != null) ui.estat.textContent = text; else pinta();
 }
 function avis(text, error) {
   if (!ui.panell) return;
-  const el = ui.panell.querySelector('.avis');
-  el.textContent = text; el.classList.toggle('error', !!error);
-  clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 8000);
+  ui.avisEl.textContent = text; ui.avisEl.classList.toggle('error', !!error);
+  clearTimeout(ui.avisEl._t); ui.avisEl._t = setTimeout(() => { ui.avisEl.textContent = ''; }, 9000);
 }
 
-// mostra el botó només a les pàgines de vídeo
+// botó només a les pàgines de vídeo; l'estat es refresca sol
 setInterval(() => {
   const esVideo = location.pathname === '/watch';
   if (esVideo) construeix();
-  if (ui.boto) {
-    ui.boto.style.display = esVideo ? '' : 'none';
-    if (!esVideo) ui.panell.classList.remove('obert');
-  }
-}, 700);
+  if (!ui.boto) return;
+  ui.boto.style.display = esVideo ? '' : 'none';
+  if (!esVideo) ui.panell.classList.remove('obert');
+  if (ui.panell.classList.contains('obert') && !S.gravant && !ui.ocupat) pinta();
+}, 600);
 
 })();
