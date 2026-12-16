@@ -1,14 +1,12 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.5.0
+// @version      1.5.1
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
-// @run-at       document-start
+// @run-at       document-idle
 // @noframes
-// @sandbox      JavaScript
 // @grant        GM_addStyle
-// @grant        unsafeWindow
 // @require      https://raw.githubusercontent.com/dudutorne/descarrega-mp3/main/soundtouch-lib.js
 // @require      https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js
 // @updateURL    https://raw.githubusercontent.com/dudutorne/descarrega-mp3/main/descarrega-mp3.user.js
@@ -256,35 +254,27 @@ function nomFitxer(g) {
 
 // ===================== descàrrega ràpida =====================
 // Mentre YouTube reprodueix, es va baixant l'àudio (WebM/Opus) i l'entrega al navegador a trossos.
-// Aquí en guardem una còpia. Per descarregar ràpid: si falta algun tros del fragment, fem córrer el vídeo
-// a 16x en silenci perquè YouTube se'l baixi; després ho descodifiquem i ho processem tot sense esperar.
-const PAG = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
+// El script petit «Descarrega MP3 – captura» en guarda una còpia i ens la passa per missatges.
+// Per descarregar ràpid: si falta algun tros del fragment, fem córrer el vídeo a 16x en silenci perquè
+// YouTube se'l baixi; després ho descodifiquem i ho processem tot sense esperar.
 const magatzems = [];
-let rapidActiu = false;
+const perFont = new Map();
+let rapidActiu = false, hiHaCaptura = false;
 const EBML_ID = { EBML: 0x1A45DFA3, SEGMENT: 0x18538067, INFO: 0x1549A966, TRACKS: 0x1654AE6B, CLUSTER: 0x1F43B675 };
 
-(function intercepta() {
-  try {
-    const MS = PAG.MediaSource, SB = PAG.SourceBuffer;
-    if (!MS || !SB || MS.prototype.__dmp3) return;
-    MS.prototype.__dmp3 = true;
-    const afegeixSB = MS.prototype.addSourceBuffer;
-    MS.prototype.addSourceBuffer = function (mime) {
-      const sb = afegeixSB.apply(this, arguments);
-      try { if (/^audio\//i.test(mime)) sb.__dmp3 = nouMagatzem(String(mime)); } catch (_) {}
-      return sb;
-    };
-    const afegeixBuf = SB.prototype.appendBuffer;
-    SB.prototype.appendBuffer = function (dades) {
-      try { if (this.__dmp3) rebre(this.__dmp3, dades); } catch (_) {}
-      return afegeixBuf.apply(this, arguments);
-    };
-  } catch (_) {}
-})();
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.dmp3 !== 'tros' || !d.dades) return;
+  hiHaCaptura = true;
+  let m = perFont.get(d.font);
+  if (!m) { m = nouMagatzem(d.mime || '', d.video, d.anunci); perFont.set(d.font, m); }
+  try { rebre(m, d.dades); } catch (_) {}
+});
+window.postMessage({ dmp3: 'repeteix' }, location.origin);
 
-function nouMagatzem(mime) {
-  const m = { mime, id: idDelVideo(), anunci: hiHaAnunci(), pendent: new Uint8Array(0), ebml: null, info: null, tracks: null,
-              escala: 1e6, clusters: new Map(), mida: 0 };
+function nouMagatzem(mime, video, anunci) {
+  const m = { mime, id: video, anunci: !!anunci, pendent: new Uint8Array(0), ebml: null, info: null, tracks: null,
+              escala: 1e6, clusters: new Map(), mida: 0, tipus: /^audio\//i.test(mime) ? 'audio' : null, pista: 1, canals: 2 };
   magatzems.push(m);
   while (magatzems.length > 6) magatzems.shift();
   return m;
@@ -345,16 +335,36 @@ function analitza(m) {
     else if (id === EBML_ID.INFO) { m.info = el.slice(); m.escala = fill(el, cap, 0x2AD7B1) || 1e6; }
     else if (id === EBML_ID.TRACKS) m.tracks = el.slice();
     else if (id === EBML_ID.CLUSTER) {
-      const tc = fill(el, cap, 0xE7);
-      if (tc != null && !m.clusters.has(tc)) { m.clusters.set(tc, el.slice()); m.mida += el.length; }
+      if (!m.tipus) classifica(m, el, cap);
+      if (m.tipus === 'audio') {
+        const tc = fill(el, cap, 0xE7);
+        if (tc != null && !m.clusters.has(tc)) { m.clusters.set(tc, el.slice()); m.mida += el.length; }
+      }
     }
     p += cap + mida;
   }
   m.pendent = b.slice(p);
 }
+// sense saber el tipus de la font: l'àudio Opus són molts blocs petits (20 ms); el vídeo, pocs i grans
+function classifica(m, el, cap) {
+  let p = cap, n = 0, total = 0;
+  while (p < el.length) {
+    const a = llegeixId(el, p); if (!a || a[0] < 0) break;
+    const c = llegeixMida(el, p + a[1]); if (!c || c[0] < 0) break;
+    const ini = p + a[1] + c[1];
+    if (a[0] === 0xA3) {
+      if (!n) {   // primer bloc: número de pista i si és estèreo (byte TOC de l'Opus)
+        const t = llegeixMida(el, ini); if (t) { m.pista = t[0]; const toc = el[ini + t[1] + 3]; m.canals = (toc >> 2) & 1 ? 2 : 1; }
+      }
+      n++; total += c[0];
+    }
+    p = ini + c[0];
+  }
+  if (n >= 5) m.tipus = total / n < 1500 ? 'audio' : 'video';
+}
 function magatzemDelVideo() {
   const id = idDelVideo();
-  return magatzems.filter(m => m.id === id && !m.anunci && m.ebml && m.tracks && /webm/i.test(m.mime))
+  return magatzems.filter(m => m.id === id && !m.anunci && m.tipus === 'audio' && m.clusters.size && (!m.mime || /webm/i.test(m.mime)))
                   .sort((a, b) => b.clusters.size - a.clusters.size)[0] || null;
 }
 function clustersOrdenats(m) {
@@ -420,9 +430,34 @@ async function ompleForats(ini, fi) {
   }
 }
 
+// capçalera WebM/Opus feta a mà, per quan l'script arrenca després que YouTube l'hagi enviat
+function element(id, ...fills) {
+  const cos = fills.map(f => f instanceof Uint8Array ? f : new Uint8Array(f));
+  const n = cos.reduce((a, b) => a + b.length, 0);
+  const idB = []; for (let x = id; x > 0; x = Math.floor(x / 256)) idB.unshift(x & 0xFF);
+  const mida = n < 127 ? [0x80 | n] : n < 16383 ? [0x40 | (n >> 8), n & 0xFF] : [0x10, (n >> 16) & 0xFF, (n >> 8) & 0xFF, n & 0xFF];
+  const out = new Uint8Array(idB.length + mida.length + n);
+  out.set(idB); out.set(mida, idB.length); let o = idB.length + mida.length;
+  for (const c of cos) { out.set(c, o); o += c.length; }
+  return out;
+}
+const uintB = v => { const b = []; do { b.unshift(v & 0xFF); v = Math.floor(v / 256); } while (v > 0); return b; };
+const textB = t => [...t].map(c => c.charCodeAt(0));
+function capcaleraOpus(pista, canals) {
+  const opusHead = [...textB('OpusHead'), 1, canals, 0x38, 0x01, 0x80, 0xBB, 0, 0, 0, 0, 0];   // pre-skip 312, 48 kHz
+  const f48k = new Uint8Array(new Float64Array([48000]).buffer).reverse();
+  const ebml = element(0x1A45DFA3, element(0x4286, [1]), element(0x42F7, [1]), element(0x42F2, [4]), element(0x42F3, [8]),
+    element(0x4282, textB('webm')), element(0x4287, [4]), element(0x4285, [2]));
+  const info = element(0x1549A966, element(0x2AD7B1, uintB(1000000)));
+  const tracks = element(0x1654AE6B, element(0xAE, element(0xD7, uintB(pista)), element(0x73C5, [1]), element(0x83, [2]),
+    element(0x86, textB('A_OPUS')), element(0x63A2, opusHead), element(0x56AA, uintB(6500000)), element(0x56BB, uintB(80000000)),
+    element(0xE1, element(0xB5, f48k), element(0x9F, [canals]))));
+  return { ebml, info, tracks };
+}
 function webmDe(m, cls) {
   const segment = new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);
-  const parts = [m.ebml, segment, m.info, m.tracks, ...cls.map(c => m.clusters.get(c.tc))].filter(Boolean);
+  const cap = m.ebml && m.tracks ? m : capcaleraOpus(m.pista, m.canals);
+  const parts = [cap.ebml, segment, cap.info, cap.tracks, ...cls.map(c => m.clusters.get(c.tc))].filter(Boolean);
   const total = parts.reduce((a, b) => a + b.length, 0), out = new Uint8Array(total);
   let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   return out;
@@ -542,7 +577,7 @@ async function descarregaRapida() {
     if (!magatzemDelVideo()) {
       // potser encara no ha arribat res d'àudio: fem sonar un moment perquè YouTube en comenci a baixar
       await ompleForats(ini, Math.min(fi, ini + 1));
-      if (!magatzemDelVideo()) throw new Error('sense-dades');
+      if (!magatzemDelVideo()) throw new Error(hiHaCaptura ? 'sense-dades' : 'sense-captura');
     }
     await ompleForats(ini, fi);
     const blob = await processaRapid(magatzemDelVideo(), ini, fi, opc);
@@ -556,6 +591,7 @@ async function descarregaRapida() {
   } catch (e) {
     S.gravant = false; progres(0);
     if (e && e.message === 'cancel') avis('Descàrrega aturada.');
+    else if (e && e.message === 'sense-captura') avis('Per a la descàrrega ràpida cal instal·lar també «Descarrega MP3 – captura». Mentrestant, desactiva ⚡.', true);
     else avis('La descàrrega ràpida no ha funcionat amb aquest vídeo. Desactiva ⚡ i fes-la normal.', true);
   } finally { S.gravant = false; S.cancel = false; pinta(); }
 }
