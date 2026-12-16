@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.5.3
+// @version      1.6.0
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -264,6 +264,7 @@ const EBML_ID = { EBML: 0x1A45DFA3, SEGMENT: 0x18538067, INFO: 0x1549A966, TRACK
 
 window.addEventListener('message', e => {
   const d = e.data;
+  if (d && d.dmp3 === 'hola') { hiHaCaptura = true; return; }
   if (!d || d.dmp3 !== 'tros' || !d.dades) return;
   hiHaCaptura = true;
   let m = perFont.get(d.font);
@@ -271,6 +272,26 @@ window.addEventListener('message', e => {
   try { rebre(m, d.dades); } catch (_) {}
 });
 window.postMessage({ dmp3: 'repeteix' }, location.origin);
+window.postMessage({ dmp3: 'hola?' }, location.origin);
+// Si l'script «Descarrega MP3 – captura» no hi és (o Tampermonkey no l'ha arrencat), en posem una còpia
+// dins la pàgina nosaltres mateixos. Arrenca més tard, però la descàrrega ràpida ja ho té en compte.
+const CAPTURA = "(function () {\n  'use strict';\n  if (window.__dmp3Captura) return;\n  window.__dmp3Captura = true;\n  const MS = window.MediaSource, SB = window.SourceBuffer;\n  if (!MS || !SB) return;\n\n  const fonts = [];\n  let comptador = 0;\n  const idVideo = () => { try { return new URL(location.href).searchParams.get('v'); } catch (_) { return null; } };\n  const anunci = () => { const p = document.getElementById('movie_player'); return !!p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting')); };\n  // cada tros porta el v\u00eddeo i si era un anunci en el moment d'arribar (YouTube reaprofita els buffers)\n  const envia = (f, t) => window.postMessage({ dmp3: 'tros', font: f.id + '|' + t.video + (t.anunci ? '|a' : ''), mime: f.mime, video: t.video, anunci: t.anunci, dades: t.dades }, location.origin);\n  const nova = (mime) => {\n    const f = { id: ++comptador, mime: String(mime || ''), trossos: [] };\n    fonts.push(f);\n    while (fonts.length > 8) fonts.shift();          // nom\u00e9s guardem els \u00faltims\n    return f;\n  };\n\n  const afegeixSB = MS.prototype.addSourceBuffer;\n  MS.prototype.addSourceBuffer = function (mime) {\n    const sb = afegeixSB.apply(this, arguments);\n    try {\n      sb.__dmp3 = /^audio\\//i.test(mime) ? nova(mime) : false;\n    } catch (_) {}\n    return sb;\n  };\n\n  const afegeixBuf = SB.prototype.appendBuffer;\n  SB.prototype.appendBuffer = function (dades) {\n    try {\n      // si el buffer ja existia abans que arrenqu\u00e9ssim, no en sabem el tipus: l'enviem igualment\n      // i el panell distingeix l'\u00e0udio pel contingut\n      if (this.__dmp3 === undefined) {\n        const u = dades instanceof ArrayBuffer ? new Uint8Array(dades, 0, Math.min(12, dades.byteLength)) : new Uint8Array(dades.buffer, dades.byteOffset, Math.min(12, dades.byteLength));\n        const caixa = String.fromCharCode(...u.slice(4, 8));\n        this.__dmp3 = /^(ftyp|moof|styp|sidx|mdat|emsg)$/.test(caixa) ? false : nova('');   // MP4: no ens serveix\n      }\n      const f = this.__dmp3;\n      if (f) {\n        const c = dades instanceof ArrayBuffer ? dades.slice(0) : dades.buffer.slice(dades.byteOffset, dades.byteOffset + dades.byteLength);\n        const t = { video: idVideo(), anunci: anunci(), dades: c };\n        let mida = 0; for (const x of f.trossos) mida += x.dades.byteLength;\n        while (f.trossos.length > 1 && mida > 150e6) mida -= f.trossos.shift().dades.byteLength;\n        f.trossos.push(t);\n        envia(f, t);\n      }\n    } catch (_) {}\n    return afegeixBuf.apply(this, arguments);\n  };\n\n  // quan el panell arrenca, demana tot el que ja s'ha guardat\n  window.addEventListener('message', e => {\n    if (!e.data) return;\n    if (e.data.dmp3 === 'hola?') { window.postMessage({ dmp3: 'hola' }, location.origin); return; }\n    if (e.data.dmp3 !== 'repeteix') return;\n    for (const f of fonts) for (const c of f.trossos) envia(f, c);\n  });\n})();\n";
+function injectaCaptura() {
+  if (hiHaCaptura) return;
+  try {
+    const s = document.createElement('script');
+    const n = document.querySelector('script[nonce]');
+    const nonce = n && (n.nonce || n.getAttribute('nonce'));
+    if (nonce) s.nonce = nonce;
+    let codi = CAPTURA;
+    try { if (window.trustedTypes && trustedTypes.createPolicy) codi = trustedTypes.createPolicy('dmp3-captura-' + Date.now(), { createScript: x => x }).createScript(CAPTURA); } catch (_) {}
+    s.text = codi;
+    (document.head || document.documentElement).appendChild(s);
+    s.remove();
+  } catch (_) {}
+  window.postMessage({ dmp3: 'hola?' }, location.origin);
+}
+setTimeout(injectaCaptura, 1500);
 
 function nouMagatzem(mime, video, anunci) {
   const m = { mime, id: video, anunci: !!anunci, pendent: new Uint8Array(0), ebml: null, info: null, tracks: null,
@@ -577,6 +598,7 @@ async function descarregaRapida() {
   const opc = { velocitat: S.velocitat, semitons: S.semitons, cents: S.cents, fadeIn: S.fadeIn, fadeOut: S.fadeOut, format: S.format, ini, fi };
   S.gravant = true; S.cancel = false; pinta();
   try {
+    if (!hiHaCaptura) { injectaCaptura(); await espera(400); }
     if (!magatzemDelVideo()) {
       // potser encara no ha arribat res d'àudio: fem sonar un moment perquè YouTube en comenci a baixar
       await ompleForats(ini, Math.min(fi, ini + 1), 5000);
@@ -688,6 +710,8 @@ GM_addStyle(`
 #dmp3-panell input[type=text] { font:inherit; font-weight:700; width:84px; height:28px; padding:0 10px; color:var(--ink); background:var(--bg);
   border:1px solid var(--line); border-radius:999px; outline:none; font-variant-numeric:tabular-nums; }
 #dmp3-panell input[type=text]:focus { border-color:var(--accent); }
+#dmp3-panell input[type=text]:not(:focus) { cursor:ns-resize; touch-action:none; }
+#dmp3-panell input[type=text].arrossegant { border-color:var(--accent); color:var(--accent); user-select:none; }
 #dmp3-panell input[type=text]::placeholder { color:var(--muted); font-weight:600; }
 #dmp3-panell .pas { display:flex; align-items:center; height:28px; border:1px solid var(--line); border-radius:999px; background:var(--bg); }
 #dmp3-panell .pas button { border:0; background:transparent; height:26px; min-width:26px; padding:0; color:var(--muted); font-size:16px; }
@@ -797,9 +821,41 @@ function filaPas(nom, clau, min, max, pasV, format) {
   return h('div', { class: 'fila' }, h('span', { class: 'et' }, nom), caixa, h('span', { class: 'espai' }), botoTorna([clau]));
 }
 function filaTemps(nom, clau) {
-  const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'final' : '0:00.0', title: 'Escriu el temps (p. ex. 1:23.5)' });
+  const inp = h('input', { type: 'text', placeholder: clau === 'final' ? 'final' : '0:00.0', title: 'Escriu el temps (p. ex. 1:23.5), o arrossega amunt/avall per moure\'l d\'1 en 1 segon' });
   inp.addEventListener('change', () => { S[clau] = deText(inp.value); if (clau === 'inici' && S.inici == null) S.inici = 0; pinta(); });
   inp.addEventListener('keydown', e => e.stopPropagation());
+  // clica i arrossega amunt/avall: +1 / −1 segon (si només cliques, pots escriure)
+  inp.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const y0 = e.clientY, v = videoActual();
+    const dur = v && isFinite(v.duration) ? v.duration : Infinity;
+    const v0 = S[clau] != null ? S[clau] : (clau === 'final' ? (isFinite(dur) ? dur : 0) : 0);
+    let arrossega = false;
+    const mou = ev => {
+      const dy = y0 - ev.clientY;
+      if (!arrossega) {
+        if (Math.abs(dy) < 4) return;
+        arrossega = true; inp.blur(); inp.classList.add('arrossegant');
+        try { inp.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+      ev.preventDefault();
+      try { getSelection().removeAllRanges(); } catch (_) {}
+      const n = Math.max(0, Math.min(dur, v0 + Math.round(dy / 8)));
+      if (n !== S[clau]) { S[clau] = n; pinta(); }
+    };
+    const deixa = () => {
+      inp.removeEventListener('pointermove', mou); inp.removeEventListener('pointerup', deixa); inp.removeEventListener('pointercancel', deixa);
+      inp.classList.remove('arrossegant');
+    };
+    inp.addEventListener('pointermove', mou); inp.addEventListener('pointerup', deixa); inp.addEventListener('pointercancel', deixa);
+  });
+  inp.addEventListener('wheel', e => {
+    if (document.activeElement === inp) return;
+    e.preventDefault();
+    const v = videoActual(), dur = v && isFinite(v.duration) ? v.duration : Infinity;
+    const v0 = S[clau] != null ? S[clau] : (clau === 'final' ? (isFinite(dur) ? dur : 0) : 0);
+    S[clau] = Math.max(0, Math.min(dur, v0 + (e.deltaY < 0 ? 1 : -1))); pinta();
+  }, { passive: false });
   ui.pintors.push(() => { if (document.activeElement !== inp) inp.value = S[clau] == null ? '' : aText(S[clau]); });
   return h('div', { class: 'fila' }, h('span', { class: 'et' }, nom), inp,
     h('button', { title: 'Posa el moment actual del vídeo', onclick: () => { const v = videoActual(); if (v) { S[clau] = Math.round(v.currentTime * 10) / 10; pinta(); } } }, 'Ara'),
