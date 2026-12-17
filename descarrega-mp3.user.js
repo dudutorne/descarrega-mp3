@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.6.1
+// @version      1.6.2
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -666,20 +666,19 @@ GM_addStyle(`
   font-family:"Saira Semi Condensed", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); line-height:1.15; box-sizing:border-box;
 }
 #dmp3-panell *, #dmp3-panell *::before, #dmp3-panell *::after { box-sizing:border-box; font-family:inherit; }
-/* botó de la capçalera: mateix estil que «Crea» de YouTube (mode clar i fosc) */
+/* botó de la capçalera: mateix estil que «Crea» de YouTube. El tema (clar/fosc) es copia del mateix botó «Crea» */
 #dmp3-boto { all:unset; box-sizing:border-box; height:40px; padding:0 16px; margin:0 8px; display:inline-flex; align-items:center; gap:6px; flex:none;
   border-radius:20px; background:rgba(0,0,0,.05); color:#0f0f0f;
   font-family:"Roboto","Arial",sans-serif; font-size:14px; font-weight:500; line-height:40px; cursor:pointer; white-space:nowrap; user-select:none; }
 #dmp3-boto:hover, #dmp3-boto.obert { background:rgba(0,0,0,.1); }
 #dmp3-boto:active { background:rgba(0,0,0,.2); }
-#dmp3-boto:focus-visible { outline:2px solid #0f0f0f; outline-offset:2px; }
-html[dark] #dmp3-boto { background:rgba(255,255,255,.1); color:#f1f1f1; }
-html[dark] #dmp3-boto:hover, html[dark] #dmp3-boto.obert { background:rgba(255,255,255,.2); }
-html[dark] #dmp3-boto:active { background:rgba(255,255,255,.3); }
-html[dark] #dmp3-boto:focus-visible { outline-color:#f1f1f1; }
+#dmp3-boto:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+#dmp3-boto.fosc { background:rgba(255,255,255,.1); color:#f1f1f1; }
+#dmp3-boto.fosc:hover, #dmp3-boto.fosc.obert { background:rgba(255,255,255,.2); }
+#dmp3-boto.fosc:active { background:rgba(255,255,255,.3); }
+#dmp3-boto.actiu { box-shadow:inset 0 0 0 1.5px #C23F2B; }
 #dmp3-boto.flota { position:fixed; top:10px; right:260px; z-index:2147483000; }
-#dmp3-boto .nota { width:24px; height:24px; display:grid; place-items:center; font-size:20px; line-height:1; }
-#dmp3-boto.actiu .nota { color:#C23F2B; }
+#dmp3-boto .nota { width:24px; height:24px; display:grid; place-items:center; font-size:22px; line-height:1; color:#C23F2B; }
 #dmp3-panell { position:fixed; z-index:2147483001; width:320px; max-height:calc(100vh - 80px); display:none; flex-direction:column;
   background:var(--bg); border:1px solid var(--line); border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.35); overflow:hidden; font-size:14px; }
 #dmp3-panell.obert { display:flex; }
@@ -885,6 +884,18 @@ function posaBoto() {
   if (fi) {
     if (ui.boto.parentElement !== fi) { ui.boto.classList.remove('flota'); fi.prepend(ui.boto); }
   } else if (!ui.boto.isConnected) { ui.boto.classList.add('flota'); document.body.append(ui.boto); }
+  ui.boto.classList.toggle('fosc', temaFosc());
+}
+// clar o fosc: mirem el color del text de «Crea» (o, si no hi és, el fons de la pàgina)
+function temaFosc() {
+  const lluminos = c => { const m = String(c).match(/\d+(\.\d+)?/g); return m ? (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) > 128 : null; };
+  try {
+    const crea = [...document.querySelectorAll('ytd-masthead #end button, #masthead #end button')].find(b => b !== ui.boto && /\S/.test(b.textContent));
+    if (crea) { const r = lluminos(getComputedStyle(crea).color); if (r != null) return r; }
+    const fons = getComputedStyle(document.querySelector('ytd-app') || document.body).backgroundColor;
+    if (fons && !/rgba\(0, 0, 0, 0\)|transparent/.test(fons)) return !lluminos(fons);
+  } catch (_) {}
+  return document.documentElement.hasAttribute('dark');
 }
 
 function construeix() {
