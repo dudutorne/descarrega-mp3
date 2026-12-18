@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.8.0
+// @version      1.8.1
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -292,6 +292,13 @@ setInterval(() => {
 setInterval(() => {
   const v = $('#movie_player video');
   if (v && video && v !== video && !v._descarregaMp3) video = null;
+  // bucle A–B: funciona encara que no hagis tocat cap altre control
+  if (S.bucle && !gravacio && !hiHaAnunci()) {
+    const vv = videoActual(), ini = S.inici || 0, fi = finalReal();
+    // sense final marcat, tornem just abans d'acabar perquè YouTube no salti al vídeo següent
+    const limit = S.final == null ? fi - 0.3 : fi;
+    if (vv && fi > ini && (vv.currentTime >= limit || vv.ended)) { vv.currentTime = ini; if (vv.paused) vv.play().catch(() => {}); }
+  }
   if (!video) return;
   actualitzaVelocitat();
   if (hiHaAnunci()) return;
@@ -302,8 +309,6 @@ setInterval(() => {
     if (video.currentTime >= gravacio.fi + marge * (gravacio.velocitat / 100) || video.ended) aturaGravacio(false);
     return;
   }
-  const fi = finalReal();
-  if (S.bucle && fi > S.inici && video.currentTime >= fi) video.currentTime = S.inici;
 }, 50);
 
 // ===================== interfície: botó a la capçalera + panell desplegable (estil Jazz Dojo clar) =====================
@@ -583,7 +588,13 @@ function construeix() {
   const gravaB = h('button', { class: 'grava', title: 'Baixa el fragment amb els canvis (amb l\'app del Mac) i desa\'l a Baixades', onclick: grava }, omple, textGrava);
 
   const v = () => videoActual();
-  const abB = h('button', { class: 'ab', title: 'Repeteix el fragment en bucle (A–B)', onclick: () => { S.bucle = !S.bucle; pinta(); } }, '↻ A–B');
+  const abB = h('button', { class: 'ab', title: 'Repeteix el fragment en bucle (A–B)', onclick: () => {
+    S.bucle = !S.bucle;
+    // en activar-lo, salta directament a l'inici del fragment i fa sonar
+    const v = videoActual();
+    if (S.bucle && v && !hiHaAnunci()) { v.currentTime = S.inici || 0; v.play().catch(() => {}); }
+    pinta();
+  } }, '↻ A–B');
   ui.pintors.push(() => abB.classList.toggle('on', S.bucle));
   const missatge = h('div', { class: 'missatge' });
 
