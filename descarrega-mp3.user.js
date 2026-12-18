@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Descarrega MP3 (YouTube)
 // @namespace    https://github.com/dudutorne/descarrega-mp3
-// @version      1.6.2
+// @version      1.7.0
 // @description  Escolta i descarrega l'àudio d'un fragment de YouTube amb velocitat, tonalitat, afinació i fades, tot en temps real.
 // @match        *://www.youtube.com/*
 // @run-at       document-idle
@@ -21,7 +21,8 @@
 // ===================== estat =====================
 const DEFECTE = { inici: 0, final: null, velocitat: 100, semitons: 0, cents: 0, fadeIn: 0, fadeOut: 0, bucle: false };
 const S = { ...DEFECTE, format: 'mp3', silenciaGravant: false, gravant: false, rapida: false, cancel: false };
-try { S.rapida = localStorage.getItem('dmp3-rapida') === '1'; } catch (_) {}
+try { S.rapida = localStorage.getItem('dmp3-rapida') === '1'; S.app = localStorage.getItem('dmp3-app') === '1'; } catch (_) {}
+if (S.app) S.rapida = false;
 
 let video = null, ctx = null, font = null, proc = null, monitor = null, st = null;
 const BLOC = 4096;
@@ -149,6 +150,7 @@ function actualitzaVelocitat() {
 async function grava() {
   if (S.gravant && !gravacio) { S.cancel = true; return; }   // atura una descàrrega ràpida
   if (S.gravant) { aturaGravacio(true); return; }
+  if (S.app) return descarregaAmbApp();
   if (S.rapida) return descarregaRapida();
   if (!iniciaAudio()) return;
   aplicaEfectes();
@@ -239,6 +241,29 @@ function wav(L, R, sr) {
   const l = aInt16(L), r = aInt16(R);
   for (let i = 0, o = 44; i < n; i++, o += 4) { d.setInt16(o, l[i], true); d.setInt16(o + 2, r[i], true); }
   return new Blob([buf], { type: 'audio/wav' });
+}
+
+// ===================== descàrrega amb l'app del Mac =====================
+// L'app «Descarrega MP3» (yt-dlp + ffmpeg + Rubber Band) es baixa l'àudio directament de YouTube,
+// sense reproduir res. Li passem l'enllaç i els ajustos amb un enllaç descarregamp3://
+function descarregaAmbApp() {
+  const id = idDelVideo();
+  if (!id) { avis('No trobo el vídeo.', true); return; }
+  const ini = S.inici || 0, fi = S.final;
+  const v = videoActual();
+  if (fi != null && !(fi > ini)) { avis('El final ha de ser després de l\'inici.', true); return; }
+  const fiNom = fi != null ? fi : (v && isFinite(v.duration) ? v.duration : ini);
+  const p = new URLSearchParams({
+    u: 'https://www.youtube.com/watch?v=' + id, ini: String(ini), fi: fi != null ? String(fi) : '',
+    st: String(S.semitons), c: String(S.cents), vel: String(S.velocitat),
+    fin: String(S.fadeIn), fout: String(S.fadeOut), fmt: S.format,
+    nom: nomFitxer({ ini, fi: fiNom, velocitat: S.velocitat, semitons: S.semitons, cents: S.cents }),
+  });
+  const a = document.createElement('a');
+  a.href = 'descarregamp3://baixa?' + p.toString();
+  a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  avis('Enviat a l\'app Descarrega MP3: quan acabi sortirà a Baixades. Si no passa res, torna a passar l\'instal·lador de l\'app.');
 }
 
 function nomFitxer(g) {
@@ -706,6 +731,7 @@ GM_addStyle(`
 #dmp3-panell button.ic.on { color:var(--accent-ink); background:var(--accent); }
 #dmp3-panell button.ic.mes { font-size:20px; font-weight:400; }
 #dmp3-panell button.ic.llamp { font-size:15px; }
+#dmp3-panell button.ic.appb { font-size:15px; font-weight:700; }
 #dmp3-panell button svg { width:16px; height:16px; }
 #dmp3-panell input[type=range] { -webkit-appearance:none; appearance:none; flex:1; height:4px; border-radius:2px; background:var(--line); outline:none; margin:0; }
 #dmp3-panell input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:3px solid var(--surface); box-shadow:0 0 0 1px var(--line); cursor:pointer; }
@@ -912,9 +938,12 @@ function construeix() {
   const silencia = h('button', { class: 'ic', title: 'No ho facis sonar mentre grava', onclick: () => { S.silenciaGravant = !S.silenciaGravant; pinta(); } });
   ui.pintors.push(() => { silencia.replaceChildren((S.silenciaGravant ? ICONA.sense : ICONA.so)()); silencia.classList.toggle('on', S.silenciaGravant); });
 
+  const desaModes = () => { try { localStorage.setItem('dmp3-rapida', S.rapida ? '1' : '0'); localStorage.setItem('dmp3-app', S.app ? '1' : '0'); } catch (_) {} };
   const rapidaB = h('button', { class: 'ic llamp', title: 'Descàrrega ràpida: no cal escoltar el fragment. Si no funciona, desactiva-la i es farà com sempre.',
-    onclick: () => { S.rapida = !S.rapida; try { localStorage.setItem('dmp3-rapida', S.rapida ? '1' : '0'); } catch (_) {} pinta(); } }, '⚡');
-  ui.pintors.push(() => { rapidaB.classList.toggle('on', S.rapida); silencia.style.display = S.rapida ? 'none' : ''; });
+    onclick: () => { S.rapida = !S.rapida; if (S.rapida) S.app = false; desaModes(); pinta(); } }, '⚡');
+  const appB = h('button', { class: 'ic appb', title: 'Fes-ho amb l\'app Descarrega MP3 del Mac: no cal reproduir res i el canvi de to és de més qualitat (cal tenir l\'app instal·lada)',
+    onclick: () => { S.app = !S.app; if (S.app) S.rapida = false; desaModes(); pinta(); } }, '⌘');
+  ui.pintors.push(() => { rapidaB.classList.toggle('on', S.rapida); appB.classList.toggle('on', S.app); silencia.style.display = S.rapida || S.app ? 'none' : ''; });
 
   const omple = h('div', { class: 'omple' });
   const textGrava = h('span', {}, '● Descarrega');
@@ -939,7 +968,7 @@ function construeix() {
         filaPas('Fade in', 'fadeIn', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'),
         filaPas('Fade out', 'fadeOut', 0, 10, 0.5, x => x ? x.toFixed(1) + ' s' : 'no'))),
     h('div', { class: 'peu' },
-      h('div', { class: 'fila' }, segment, rapidaB, silencia, gravaB),
+      h('div', { class: 'fila' }, segment, rapidaB, appB, silencia, gravaB),
       missatge));
 
   Object.assign(ui, { boto, panell, omple, textGrava, gravaB, missatge });
@@ -960,7 +989,7 @@ function pinta() {
   if (!S.gravant && !ui.ocupat && !ui.avisActiu) {
     const fi = finalReal(), dur = Math.max(0, fi - (S.inici || 0)) / (S.velocitat / 100);
     ui.missatge.className = 'missatge';
-    ui.missatge.textContent = fi ? 'Fragment ' + aText(S.inici) + ' – ' + aText(fi) + ' · durarà ' + aText(dur) + (S.rapida ? ' · ⚡ ràpida' : '') : '';
+    ui.missatge.textContent = fi ? 'Fragment ' + aText(S.inici) + ' – ' + aText(fi) + ' · durarà ' + aText(dur) + (S.app ? ' · ⌘ amb l\'app' : S.rapida ? ' · ⚡ ràpida' : '') : '';
   }
   const parts = [];
   if (S.semitons) parts.push((S.semitons > 0 ? '+' : '') + S.semitons + ' st');
